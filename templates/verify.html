@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verify Event Pass</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <!-- QR Code Scanner Library -->
+    <script src="https://unpkg.com/html5-qrcode/minified/html5-qrcode.min.js"></script>
+    <style>
+        #qr-reader video {
+            width: 100% !important;
+            height: auto !important;
+            border-radius: 12px;
+        }
+        #qr-reader-results {
+            display: none;
+            word-break: break-word;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-8 mx-auto">
+        <div class="text-center">
+            <h1 class="text-3xl font-bold text-gray-800 mb-4">Event Pass Scanner</h1>
+            <p class="text-gray-600 mb-6">Point your camera at a member's QR code to verify their pass.</p>
+        </div>
+
+        <!-- QR Code Reader Element -->
+        <div id="qr-reader" class="w-full max-w-sm mx-auto bg-gray-200 rounded-lg overflow-hidden border border-gray-300">
+            <!-- The scanner will attach here -->
+        </div>
+
+        <!-- Status & Results Section -->
+        <div id="scan-status" class="text-center mt-6 text-lg font-medium text-gray-700">
+            Waiting for camera...
+        </div>
+        
+        <div id="qr-reader-results">
+            <!-- Verification result will be shown here -->
+        </div>
+
+        <div id="result-container" class="mt-6 text-center hidden">
+            <div id="result-icon" class="w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i id="result-fa-icon" class="fas text-4xl text-white"></i>
+            </div>
+            <h2 id="result-message" class="text-2xl font-bold"></h2>
+            <p id="result-event" class="text-gray-600 mt-1"></p>
+            <p id="result-member" class="text-gray-600"></p>
+            
+            <button id="scan-again-btn" class="mt-6 w-full bg-blue-600 text-white px-5 py-3 rounded-lg font-medium hover:bg-blue-700 transition duration-300 shadow-md hidden">
+                Scan Another Pass
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const API_BASE_URL = window.location.origin;
+            const html5QrCode = new Html5Qrcode("qr-reader");
+            const qrReaderElement = document.getElementById("qr-reader");
+            const scanStatus = document.getElementById("scan-status");
+            const resultContainer = document.getElementById("result-container");
+            const resultIcon = document.getElementById("result-icon");
+            const resultFaIcon = document.getElementById("result-fa-icon");
+            const resultMessage = document.getElementById("result-message");
+            const resultEvent = document.getElementById("result-event");
+            const resultMember = document.getElementById("result-member");
+            const scanAgainBtn = document.getElementById("scan-again-btn");
+
+            let isScanning = false;
+
+            // --- QR Code Success Callback ---
+            async function onScanSuccess(decodedText, decodedResult) {
+                if (isScanning) return; // Prevent multiple scans from one QR code
+                isScanning = true;
+                
+                // Stop the scanner
+                try {
+                    await html5QrCode.stop();
+                } catch (err) {
+                    console.warn("Scanner stop failed, continuing anyway.", err);
+                }
+
+                // Hide scanner, show result
+                qrReaderElement.classList.add('hidden');
+                scanStatus.classList.add('hidden');
+                resultContainer.classList.remove('hidden');
+
+                // Send the token to the backend for verification
+                await verifyToken(decodedText);
+            }
+
+            // --- QR Code Failure Callback ---
+            function onScanFailure(error) {
+                // This will be called frequently, just log it.
+                // console.warn(`QR scan failure: ${error}`);
+                scanStatus.textContent = 'Scanning...';
+            }
+
+            // --- Start the Camera and Scanner ---
+            function startScanner() {
+                Html5Qrcode.getCameras().then(cameras => {
+                    if (cameras && cameras.length) {
+                        // Use the 'environment' (back) camera if available
+                        const cameraId = cameras.find(c => c.label.toLowerCase().includes('back'))?.id || cameras[0].id;
+                        
+                        html5QrCode.start(
+                            cameraId, 
+                            {
+                                fps: 10,
+                                qrbox: { width: 250, height: 250 }
+                            },
+                            onScanSuccess,
+                            onScanFailure
+                        ).then(() => {
+                            scanStatus.textContent = 'Scanning...';
+                            isScanning = false;
+                        }).catch(err => {
+                            console.error("Failed to start scanner:", err);
+                            scanStatus.textContent = 'Error starting camera.';
+                            scanStatus.classList.add('text-red-600');
+                        });
+                    } else {
+                        scanStatus.textContent = 'No cameras found.';
+                        scanStatus.classList.add('text-red-600');
+                    }
+                }).catch(err => {
+                    console.error("Camera access error:", err);
+                    scanStatus.textContent = 'Camera access denied or error.';
+                    scanStatus.classList.add('text-red-600');
+                });
+            }
+
+            // --- Verify Token with Backend ---
+            async function verifyToken(token) {
+                try {
+                    const response = await fetch(`${API_BASE_URL}/api/verify_pass`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ token: token })
+                    });
+                    
+                    const result = await response.json();
+
+                    if (response.ok) {
+                        // Verification Success (HTTP 200)
+                        showResult(
+                            'success',
+                            'Pass Verified!',
+                            `Event: ${result.event_name}`,
+                            `Member: ${result.member_name}`
+                        );
+                    } else {
+                        // Verification Failed (HTTP 4xx)
+                        showResult(
+                            'error',
+                            result.message || 'Invalid Pass',
+                            result.event_name ? `Event: ${result.event_name}` : '',
+                            result.member_name ? `Member: ${result.member_name}` : ''
+                        );
+                    }
+                } catch (error) {
+                    console.error('Network error during verification:', error);
+                    showResult('error', 'Network Error', 'Could not connect to server.');
+                }
+            }
+
+            // --- Show Verification Result ---
+            function showResult(type, message, event, member = '') {
+                resultMessage.textContent = message;
+                resultEvent.textContent = event;
+                resultMember.textContent = member;
+
+                if (type === 'success') {
+                    resultIcon.classList.add('bg-green-600');
+                    resultFaIcon.className = 'fas fa-check text-4xl text-white';
+                    resultMessage.classList.add('text-green-700');
+                } else {
+                    resultIcon.classList.add('bg-red-600');
+                    resultFaIcon.className = 'fas fa-times text-4xl text-white';
+                    resultMessage.classList.add('text-red-700');
+                }
+                
+                scanAgainBtn.classList.remove('hidden');
+            }
+
+            // --- Scan Again Button ---
+            scanAgainBtn.addEventListener('click', () => {
+                // Reset UI
+                resultContainer.classList.add('hidden');
+                resultMessage.className = 'text-2xl font-bold'; // Reset text color
+                resultIcon.className = 'w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4'; // Reset bg color
+                scanAgainBtn.classList.add('hidden');
+
+                qrReaderElement.classList.remove('hidden');
+                scanStatus.classList.remove('hidden');
+                scanStatus.textContent = 'Starting scanner...';
+
+                // Restart scanner
+                startScanner();
+            });
+
+            // --- Initial Load ---
+            startScanner();
+        });
+    </script>
+</body>
+</html>
+
