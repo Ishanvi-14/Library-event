@@ -6,210 +6,371 @@
     <title>Verify Event Pass</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <!-- QR Code Scanner Library -->
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <!-- Google Font: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <!-- Font Awesome for icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
-    <!-- QR Code Scanner Library -->
-    <script src="https://unpkg.com/html5-qrcode/minified/html5-qrcode.min.js"></script>
+    
     <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+        /* Style for the video feed */
         #qr-reader video {
             width: 100% !important;
             height: auto !important;
-            border-radius: 12px;
+            border-radius: 1.5rem; /* rounded-3xl */
+            border: 4px solid white;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
         }
-        #qr-reader-results {
+        /* Style for the file upload region */
+        #qr-reader__dashboard_section_csr button {
+            background-color: #4f46e5; /* indigo-600 */
+            color: white;
+            font-weight: 500;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            transition: background-color 0.2s;
+        }
+        #qr-reader__dashboard_section_csr button:hover {
+            background-color: #4338ca; /* indigo-700 */
+        }
+        /* Hide the "Scan from file" text, we have our own button */
+        #qr-reader__dashboard_section_csr span {
             display: none;
-            word-break: break-word;
+        }
+        
+        /* Result modal animations */
+        .result-modal {
+            transition: opacity 0.3s ease, transform 0.3s ease;
         }
     </style>
 </head>
-<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+<!-- NEW: Added colorful gradient background to the whole body -->
+<body class="bg-gradient-to-br from-indigo-100 via-purple-50 to-white min-h-screen flex items-center justify-center p-4">
 
-    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-8 mx-auto">
+    <div class="bg-white/80 backdrop-blur-xl w-full max-w-2xl rounded-3xl shadow-2xl p-8 md:p-12">
         <div class="text-center">
-            <h1 class="text-3xl font-bold text-gray-800 mb-4">Event Pass Scanner</h1>
-            <p class="text-gray-600 mb-6">Point your camera at a member's QR code to verify their pass.</p>
+            <i class="fas fa-book-open text-indigo-600 text-5xl"></i>
+            <h1 class="text-4xl font-bold text-slate-900 mt-4">Event Pass Scanner</h1>
+            <p class="text-lg text-slate-600 mt-2">Use your camera, upload an image, or enter a token manually.</p>
         </div>
 
-        <!-- QR Code Reader Element -->
-        <div id="qr-reader" class="w-full max-w-sm mx-auto bg-gray-200 rounded-lg overflow-hidden border border-gray-300">
-            <!-- The scanner will attach here -->
-        </div>
-
-        <!-- Status & Results Section -->
-        <div id="scan-status" class="text-center mt-6 text-lg font-medium text-gray-700">
-            Waiting for camera...
+        <!-- Scanner and Upload Container -->
+        <div id="scanner-container" class="mt-8">
+            <div id="qr-reader" class="w-full"></div>
+            
+            <!-- NEW: Added a third button for manual entry -->
+            <div id="selection-buttons" class="flex flex-col sm:flex-row gap-4 mt-6">
+                <button id="scan-camera-btn" class="flex-1 flex items-center justify-center gap-2 bg-indigo-600 text-white px-5 py-3 rounded-lg font-medium hover:bg-indigo-700 transition duration-300 shadow-md transform hover:scale-105">
+                    <i class="fas fa-camera"></i>
+                    Scan with Camera
+                </button>
+                <button id="scan-file-btn" class="flex-1 flex items-center justify-center gap-2 bg-slate-600 text-white px-5 py-3 rounded-lg font-medium hover:bg-slate-700 transition duration-300 shadow-md transform hover:scale-105">
+                    <i class="fas fa-upload"></i>
+                    Upload QR Image
+                </button>
+                <!-- NEW: Manual Token Button -->
+                <button id="manual-token-btn" class="flex-1 flex items-center justify-center gap-2 bg-gray-600 text-white px-5 py-3 rounded-lg font-medium hover:bg-gray-700 transition duration-300 shadow-md transform hover:scale-105">
+                    <i class="fas fa-keyboard"></i>
+                    Enter Token
+                </button>
+            </div>
+            <!-- This is a hidden file input, triggered by our button -->
+            <input type="file" id="qr-file-input" accept="image/*" class="hidden">
+            
+            <!-- NEW: Manual Token Entry Form -->
+            <form id="manual-entry-form" class="mt-6 hidden">
+                <label for="token-input" class="block text-sm font-medium text-slate-700 mb-1">Enter Pass Token</label>
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <input type="text" id="token-input" class="flex-1 w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent" placeholder="Paste or type token...">
+                    <button type="submit" class="flex items-center justify-center bg-indigo-600 text-white px-5 py-2 rounded-lg font-medium hover:bg-indigo-700 transition duration-300 shadow-md">
+                        <i class="fas fa-check mr-2"></i>
+                        Verify
+                    </button>
+                </div>
+            </form>
         </div>
         
-        <div id="qr-reader-results">
-            <!-- Verification result will be shown here -->
+        <!-- Status Message Area -->
+        <div id="scan-status" class="mt-6 text-center text-slate-500 font-medium hidden">
+            <i class="fas fa-spinner fa-spin mr-2"></i>
+            <span id="scan-status-text">Waiting for camera...</span>
         </div>
+    </div>
 
-        <div id="result-container" class="mt-6 text-center hidden">
-            <div id="result-icon" class="w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4">
-                <i id="result-fa-icon" class="fas text-4xl text-white"></i>
+    <!-- Verification Result Modal -->
+    <div id="result-modal" class="result-modal fixed inset-0 bg-black/60 flex items-center justify-center p-4 hidden opacity-0 transform scale-95 z-50">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-8 text-center relative">
+            <div id="result-icon" class="w-24 h-24 rounded-full flex items-center justify-center text-5xl text-white -mt-20 mx-auto shadow-lg">
+                <!-- Icon (check/times/exclamation) goes here -->
             </div>
-            <h2 id="result-message" class="text-2xl font-bold"></h2>
-            <p id="result-event" class="text-gray-600 mt-1"></p>
-            <p id="result-member" class="text-gray-600"></p>
             
-            <button id="scan-again-btn" class="mt-6 w-full bg-blue-600 text-white px-5 py-3 rounded-lg font-medium hover:bg-blue-700 transition duration-300 shadow-md hidden">
+            <h2 id="result-title" class="text-3xl font-bold text-slate-900 mt-6"></h2>
+            <p id="result-message" class="text-lg text-slate-600 mt-2"></p>
+            
+            <div id="result-details" class="text-left bg-slate-100 rounded-lg p-4 mt-6 space-y-2 hidden">
+                <div>
+                    <span class="font-semibold text-slate-700">Member:</span>
+                    <span id="result-member" class="text-slate-900"></span>
+                </div>
+                <div>
+                    <span class="font-semibold text-slate-700">Event:</span>
+                    <span id="result-event" class="text-slate-900"></span>
+                </div>
+            </div>
+            
+            <button id="close-modal-btn" class="mt-8 w-full px-5 py-3 rounded-lg bg-slate-200 text-slate-700 font-medium hover:bg-slate-300 transition duration-200 focus:outline-none focus:ring-2 focus:ring-slate-400">
                 Scan Another Pass
             </button>
         </div>
-
     </div>
 
+
     <script>
+        const API_BASE_URL = window.location.origin;
+        let html5QrCode;
+
         document.addEventListener('DOMContentLoaded', () => {
-            const API_BASE_URL = window.location.origin;
-            const html5QrCode = new Html5Qrcode("qr-reader");
-            const qrReaderElement = document.getElementById("qr-reader");
-            const scanStatus = document.getElementById("scan-status");
-            const resultContainer = document.getElementById("result-container");
-            const resultIcon = document.getElementById("result-icon");
-            const resultFaIcon = document.getElementById("result-fa-icon");
-            const resultMessage = document.getElementById("result-message");
-            const resultEvent = document.getElementById("result-event");
-            const resultMember = document.getElementById("result-member");
-            const scanAgainBtn = document.getElementById("scan-again-btn");
+            html5QrCode = new Html5Qrcode("qr-reader");
+            
+            const scanCameraButton = document.getElementById('scan-camera-btn');
+            const scanFileButton = document.getElementById('scan-file-btn');
+            const manualTokenButton = document.getElementById('manual-token-btn'); // New button
+            const fileInput = document.getElementById('qr-file-input');
+            const manualEntryForm = document.getElementById('manual-entry-form'); // New form
+            const tokenInput = document.getElementById('token-input'); // New input
+            const selectionButtons = document.getElementById('selection-buttons');
+            const statusContainer = document.getElementById('scan-status');
+            const statusText = document.getElementById('scan-status-text');
 
-            let isScanning = false;
+            // --- Start Camera Scan ---
+            scanCameraButton.addEventListener('click', () => {
+                selectionButtons.classList.add('hidden');
+                manualEntryForm.classList.add('hidden'); // Hide manual form
+                statusContainer.classList.remove('hidden');
+                statusText.textContent = "Requesting camera access...";
 
-            // --- QR Code Success Callback ---
-            async function onScanSuccess(decodedText, decodedResult) {
-                if (isScanning) return; // Prevent multiple scans from one QR code
-                isScanning = true;
-                
-                // Stop the scanner
-                try {
-                    await html5QrCode.stop();
-                } catch (err) {
-                    console.warn("Scanner stop failed, continuing anyway.", err);
-                }
-
-                // Hide scanner, show result
-                qrReaderElement.classList.add('hidden');
-                scanStatus.classList.add('hidden');
-                resultContainer.classList.remove('hidden');
-
-                // Send the token to the backend for verification
-                await verifyToken(decodedText);
-            }
-
-            // --- QR Code Failure Callback ---
-            function onScanFailure(error) {
-                // This will be called frequently, just log it.
-                // console.warn(`QR scan failure: ${error}`);
-                scanStatus.textContent = 'Scanning...';
-            }
-
-            // --- Start the Camera and Scanner ---
-            function startScanner() {
                 Html5Qrcode.getCameras().then(cameras => {
                     if (cameras && cameras.length) {
-                        // Use the 'environment' (back) camera if available
-                        const cameraId = cameras.find(c => c.label.toLowerCase().includes('back'))?.id || cameras[0].id;
-                        
+                        statusText.textContent = "Starting camera...";
                         html5QrCode.start(
-                            cameraId, 
+                            { facingMode: "environment" }, // Prioritize rear camera
                             {
                                 fps: 10,
                                 qrbox: { width: 250, height: 250 }
                             },
                             onScanSuccess,
                             onScanFailure
-                        ).then(() => {
-                            scanStatus.textContent = 'Scanning...';
-                            isScanning = false;
-                        }).catch(err => {
-                            console.error("Failed to start scanner:", err);
-                            scanStatus.textContent = 'Error starting camera.';
-                            scanStatus.classList.add('text-red-600');
+                        ).catch(err => {
+                            console.error("Camera start failed:", err);
+                            statusText.textContent = `Error: ${err}. Try uploading a file.`;
+                            selectionButtons.classList.remove('hidden');
                         });
                     } else {
-                        scanStatus.textContent = 'No cameras found.';
-                        scanStatus.classList.add('text-red-600');
+                        statusText.textContent = "No cameras found. Try uploading a file.";
+                        selectionButtons.classList.remove('hidden');
                     }
                 }).catch(err => {
-                    console.error("Camera access error:", err);
-                    scanStatus.textContent = 'Camera access denied or error.';
-                    scanStatus.classList.add('text-red-600');
+                    console.error("GetCameras failed:", err);
+                    statusText.textContent = `Error: ${err}. Try uploading a file.`;
+                    selectionButtons.classList.remove('hidden');
                 });
-            }
-
-            // --- Verify Token with Backend ---
-            async function verifyToken(token) {
-                try {
-                    const response = await fetch(`${API_BASE_URL}/api/verify_pass`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ token: token })
-                    });
-                    
-                    const result = await response.json();
-
-                    if (response.ok) {
-                        // Verification Success (HTTP 200)
-                        showResult(
-                            'success',
-                            'Pass Verified!',
-                            `Event: ${result.event_name}`,
-                            `Member: ${result.member_name}`
-                        );
-                    } else {
-                        // Verification Failed (HTTP 4xx)
-                        showResult(
-                            'error',
-                            result.message || 'Invalid Pass',
-                            result.event_name ? `Event: ${result.event_name}` : '',
-                            result.member_name ? `Member: ${result.member_name}` : ''
-                        );
-                    }
-                } catch (error) {
-                    console.error('Network error during verification:', error);
-                    showResult('error', 'Network Error', 'Could not connect to server.');
-                }
-            }
-
-            // --- Show Verification Result ---
-            function showResult(type, message, event, member = '') {
-                resultMessage.textContent = message;
-                resultEvent.textContent = event;
-                resultMember.textContent = member;
-
-                if (type === 'success') {
-                    resultIcon.classList.add('bg-green-600');
-                    resultFaIcon.className = 'fas fa-check text-4xl text-white';
-                    resultMessage.classList.add('text-green-700');
-                } else {
-                    resultIcon.classList.add('bg-red-600');
-                    resultFaIcon.className = 'fas fa-times text-4xl text-white';
-                    resultMessage.classList.add('text-red-700');
-                }
-                
-                scanAgainBtn.classList.remove('hidden');
-            }
-
-            // --- Scan Again Button ---
-            scanAgainBtn.addEventListener('click', () => {
-                // Reset UI
-                resultContainer.classList.add('hidden');
-                resultMessage.className = 'text-2xl font-bold'; // Reset text color
-                resultIcon.className = 'w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4'; // Reset bg color
-                scanAgainBtn.classList.add('hidden');
-
-                qrReaderElement.classList.remove('hidden');
-                scanStatus.classList.remove('hidden');
-                scanStatus.textContent = 'Starting scanner...';
-
-                // Restart scanner
-                startScanner();
             });
 
-            // --- Initial Load ---
-            startScanner();
+            // --- Trigger File Upload ---
+            scanFileButton.addEventListener('click', () => {
+                manualEntryForm.classList.add('hidden'); // Hide manual form
+                fileInput.click();
+            });
+
+            // --- Show Manual Entry ---
+            manualTokenButton.addEventListener('click', () => {
+                stopScanner(); // Stop camera if it's running
+                selectionButtons.classList.remove('hidden'); // Keep buttons visible
+                statusContainer.classList.add('hidden'); // Hide status
+                manualEntryForm.classList.remove('hidden'); // Show the form
+                tokenInput.focus();
+            });
+            
+            // --- Handle Manual Form Submit ---
+            manualEntryForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const token = tokenInput.value;
+                if (!token || token.trim() === '') {
+                    // Show error in the result modal
+                    showResult('error', 'Please enter a token.');
+                    return;
+                }
+                // Reuse the same success function!
+                onScanSuccess(token.trim());
+            });
+
+            // --- Handle File Scan ---
+            fileInput.addEventListener('change', e => {
+                if (e.target.files && e.target.files.length) {
+                    const file = e.target.files[0];
+                    statusContainer.classList.remove('hidden');
+                    statusText.textContent = "Scanning image...";
+                    
+                    html5QrCode.scanFile(file, true) // true = showImage
+                        .then(decodedText => {
+                            onScanSuccess(decodedText, null);
+                        })
+                        .catch(err => {
+                            onScanFailure(err);
+                        })
+                        .finally(() => {
+                            // Reset file input to allow scanning the same file again
+                            e.target.value = '';
+                        });
+                }
+            });
+            
+            // --- Close Modal Button ---
+            document.getElementById('close-modal-btn').addEventListener('click', () => {
+                toggleModal(false);
+                manualEntryForm.classList.add('hidden'); // Hide manual form
+                tokenInput.value = ''; // Clear input
+                
+                if (html5QrCode.isScanning) {
+                    // It's already scanning, do nothing
+                } else {
+                    // Reshow selection if not actively scanning
+                    selectionButtons.classList.remove('hidden');
+                    statusContainer.classList.add('hidden');
+                }
+            });
         });
+        
+        // --- Stop Scanner ---
+        function stopScanner() {
+            if (html5QrCode && html5QrCode.isScanning) {
+                html5QrCode.stop().then(() => {
+                    console.log("QR code scanning stopped.");
+                }).catch(err => {
+                    console.warn("QR code scanning stop failed.", err);
+                });
+            }
+        }
+
+        // --- Scan Callbacks ---
+        async function onScanSuccess(decodedText, decodedResult) {
+            stopScanner();
+            
+            const statusContainer = document.getElementById('scan-status');
+            const statusText = document.getElementById('scan-status-text');
+            const manualEntryForm = document.getElementById('manual-entry-form');
+
+            // Show status loading
+            statusContainer.classList.remove('hidden');
+            statusText.textContent = "Token found! Verifying...";
+            manualEntryForm.classList.add('hidden'); // Hide manual form if it was open
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/verify_pass`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ token: decodedText })
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    showResult(result.status, result.message, result.member_name, result.event_name);
+                } else {
+                    throw new Error(result.message);
+                }
+            } catch (error) {
+                console.error("Verification failed:", error);
+                showResult('error', error.message || 'Verification failed. Check console.');
+            }
+        }
+
+        function onScanFailure(error) {
+            // This is noisy, only log if it's not a "QR not found" error
+            if (!error.includes("No QR code")) {
+                console.warn(`QR scan failure: ${error}`);
+            }
+            
+            // If it's a file scan, show a clear error
+            if (!html5QrCode.isScanning) {
+                 const statusContainer = document.getElementById('scan-status');
+                 const statusText = document.getElementById('scan-status-text');
+                 statusContainer.classList.remove('hidden');
+                 statusText.textContent = `Scan failed: ${error}.`;
+                 
+                 setTimeout(() => {
+                    statusContainer.classList.add('hidden');
+                    document.getElementById('selection-buttons').classList.remove('hidden');
+                 }, 3000);
+            }
+        }
+        
+        // --- Modal UI ---
+        function showResult(status, message, memberName = '', eventName = '') {
+            const modal = document.getElementById('result-modal');
+            const iconEl = document.getElementById('result-icon');
+            const titleEl = document.getElementById('result-title');
+            const messageEl = document.getElementById('result-message');
+            const detailsEl = document.getElementById('result-details');
+
+            iconEl.innerHTML = '';
+            iconEl.className = 'w-24 h-24 rounded-full flex items-center justify-center text-5xl text-white -mt-20 mx-auto shadow-lg';
+            
+            switch(status) {
+                case 'success':
+                    iconEl.classList.add('bg-green-500');
+                    iconEl.innerHTML = '<i class="fas fa-check"></i>';
+                    titleEl.textContent = 'Pass Verified!';
+                    break;
+                case 'warning':
+                    iconEl.classList.add('bg-yellow-500');
+                    iconEl.innerHTML = '<i class="fas fa-exclamation-triangle"></i>';
+                    titleEl.textContent = 'Already Verified';
+                    break;
+                case 'error':
+                default:
+                    iconEl.classList.add('bg-red-500');
+                    iconEl.innerHTML = '<i class="fas fa-times"></i>';
+                    titleEl.textContent = 'Verification Failed';
+                    break;
+            }
+            
+            messageEl.textContent = message;
+            
+            if (memberName && eventName) {
+                document.getElementById('result-member').textContent = memberName;
+                document.getElementById('result-event').textContent = eventName;
+                detailsEl.classList.remove('hidden');
+            } else {
+                detailsEl.classList.add('hidden');
+            }
+            
+            toggleModal(true);
+        }
+
+        function toggleModal(show) {
+            const modal = document.getElementById('result-modal');
+            if (show) {
+                modal.classList.remove('hidden');
+                setTimeout(() => {
+                    modal.classList.remove('opacity-0', 'scale-95');
+                }, 10);
+            } else {
+                modal.classList.add('opacity-0', 'scale-95');
+                setTimeout(() => {
+                    modal.classList.add('hidden');
+                }, 300);
+            }
+        }
+
     </script>
 </body>
 </html>
-

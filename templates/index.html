@@ -1,1038 +1,1618 @@
 <!DOCTYPE html>
-<html lang="en" class="h-full bg-gray-100">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LMS Dashboard</title>
+    <title>Librarian Dashboard</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js for Dashboard Chart -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- QR Code Generator -->
+    <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+    <!-- Google Font: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <!-- Font Awesome for icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
-    <!-- QR Code Generation Library -->
-    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
+    
     <style>
-        /* Custom scrollbar for webkit browsers */
-        ::-webkit-scrollbar { width: 6px; }
-        ::-webkit-scrollbar-track { background: #f1f1f1; }
-        ::-webkit-scrollbar-thumb { background: #888; border-radius: 3px; }
-        ::-webkit-scrollbar-thumb:hover { background: #555; }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+
+        /* Use Inter as the default font */
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
         
-        /* Style for the main content area to prevent layout shift */
-        #main-content > div {
-            display: none; /* Hide all sections by default */
+        /* Modal backdrop transition */
+        .modal-backdrop { transition: opacity 0.3s ease-in-out; }
+        .modal-box { transition: all 0.3s ease-in-out; }
+
+        /* Toast notification animation */
+        .toast {
+            animation: slideIn 0.3s ease-out, fadeOut 0.5s ease-in 2.5s forwards;
         }
-        #main-content > div.active {
-            display: block; /* Show only the active section */
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
         }
+        @keyframes fadeOut {
+            from { opacity: 1; }
+            to { opacity: 0; }
+        }
+
+        /* Sidebar link transition */
+        .nav-link { transition: all 0.2s ease-in-out; }
+
+        /* Autocomplete dropdown styles */
+        .autocomplete-results {
+            position: absolute;
+            z-index: 50;
+            width: 100%;
+            max-height: 200px;
+            overflow-y: auto;
+            border: 1px solid #e2e8f0;
+            background: #ffffff;
+            border-radius: 0 0 0.5rem 0.5rem; /* Only round bottom corners */
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        .autocomplete-item {
+            padding: 0.75rem 1rem;
+            cursor: pointer;
+            transition: background-color 0.15s ease-in-out;
+        }
+        .autocomplete-item:hover {
+            background-color: #f1f5f9; /* slate-100 */
+        }
+        .autocomplete-item:not(:last-child) {
+            border-bottom: 1px solid #f1f5f9; /* slate-100 */
+        }
+        
+        /* Sortable table header */
+        .sortable-header {
+            cursor: pointer;
+            user-select: none;
+            position: relative;
+        }
+        .sortable-header:hover {
+            background-color: #f8fafc; /* slate-50 */
+        }
+        .sort-icon {
+            position: absolute;
+            right: 0.5rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #94a3b8; /* slate-400 */
+            font-size: 0.75rem;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+        .sortable-header:hover .sort-icon {
+            opacity: 1;
+        }
+        .sortable-header.asc .sort-icon,
+        .sortable-header.desc .sort-icon {
+            opacity: 1;
+            color: #4f46e5; /* indigo-600 */
+        }
+
     </style>
 </head>
-<body class="h-full flex">
+<!-- NEW: Added colorful gradient background to the whole body -->
+<body class="bg-gradient-to-br from-indigo-100 via-purple-50 to-white">
+    <div class="flex h-screen">
+        <!-- Sidebar -->
+        <aside class="w-64 bg-slate-900 text-gray-300 flex-shrink-0 flex flex-col shadow-2xl z-20">
+            <div class="flex items-center justify-center h-20 shadow-lg bg-slate-900 flex-shrink-0">
+                <i class="fas fa-book-open text-indigo-400 text-3xl mr-3"></i>
+                <h1 class="text-2xl font-bold text-white">Library OS</h1>
+            </div>
+            <nav class="mt-6 flex-1 overflow-y-auto">
+                <!-- Navigation Links -->
+                <a href="#dashboard" class="nav-link flex items-center py-3 px-6 bg-indigo-600 text-white" onclick="showSection('dashboard', this)">
+                    <i class="fas fa-tachometer-alt w-6 text-center mr-3 text-indigo-300"></i>
+                    <span class="font-medium">Dashboard</span>
+                </a>
+                <a href="#books" class="nav-link flex items-center py-3 px-6 hover:bg-slate-700 hover:translate-x-2" onclick="showSection('books', this)">
+                    <i class="fas fa-book w-6 text-center mr-3 text-blue-400"></i>
+                    <span class="font-medium">Book Management</span>
+                </a>
+                <a href="#members" class="nav-link flex items-center py-3 px-6 hover:bg-slate-700 hover:translate-x-2" onclick="showSection('members', this)">
+                    <i class="fas fa-users w-6 text-center mr-3 text-green-400"></i>
+                    <span class="font-medium">Member Management</span>
+                </a>
+                <a href="#circulation" class="nav-link flex items-center py-3 px-6 hover:bg-slate-700 hover:translate-x-2" onclick="showSection('circulation', this)">
+                    <i class="fas fa-clipboard-list w-6 text-center mr-3 text-yellow-400"></i>
+                    <span class="font-medium">Circulation</span>
+                </a>
+                <a href="#events" class="nav-link flex items-center py-3 px-6 hover:bg-slate-700 hover:translate-x-2" onclick="showSection('events', this)">
+                    <i class="fas fa-calendar-alt w-6 text-center mr-3 text-purple-400"></i>
+                    <span class="font-medium">Event Management</span>
+                </a>
+            </nav>
+            <div class="p-4 flex-shrink-0">
+                <a href="/verify" target="_blank" class="flex items-center justify-center w-full py-3 px-4 bg-indigo-600 text-white rounded-lg shadow-lg hover:bg-indigo-700 transition duration-300 transform hover:scale-105">
+                    <i class="fas fa-qrcode mr-2"></i>
+                    <span class="font-medium">Open Pass Scanner</span>
+                </a>
+            </div>
+        </aside>
 
-    <!-- Sidebar Navigation -->
-    <aside class="w-64 bg-gray-900 text-gray-200 flex flex-col p-4 shadow-lg">
-        <div class="flex items-center gap-3 px-2 mb-6">
-            <i class="fas fa-book-open text-3xl text-blue-400"></i>
-            <span class="text-2xl font-bold">LMS Dashboard</span>
-        </div>
-        <nav class="flex-1 space-y-2">
-            <a href="#dashboard" class="nav-link active-nav-link flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-gray-700 transition-colors">
-                <i class="fas fa-tachometer-alt w-5 text-center"></i>
-                <span>Dashboard</span>
-            </a>
-            <a href="#books" class="nav-link flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-gray-700 transition-colors">
-                <i class="fas fa-book w-5 text-center"></i>
-                <span>Books</span>
-            </a>
-            <a href="#members" class="nav-link flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-gray-700 transition-colors">
-                <i class="fas fa-users w-5 text-center"></i>
-                <span>Members</span>
-            </a>
-            <a href="#circulation" class="nav-link flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-gray-700 transition-colors">
-                <i class="fas fa-exchange-alt w-5 text-center"></i>
-                <span>Circulation</span>
-            </a>
-            <a href="#events" class="nav-link flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-gray-700 transition-colors">
-                <i class="fas fa-calendar-check w-5 text-center"></i>
-                <span>Events</span>
-            </a>
-        </nav>
-        <div class="mt-auto">
-            <a href="/verify" target="_blank" class="flex items-center justify-center gap-3 px-3 py-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium transition-colors">
-                <i class="fas fa-qrcode"></i>
-                <span>Open Pass Scanner</span>
-            </a>
-        </div>
-    </aside>
-
-    <!-- Main Content Area -->
-    <main class="flex-1 p-6 lg:p-10 overflow-auto">
-        <h1 id="main-title" class="text-3xl font-bold text-gray-800 mb-6">Dashboard</h1>
-        <div id="main-content">
+        <!-- Main Content -->
+        <!-- NEW: Added bg-white/70 and backdrop-blur-xl for a "frosted glass" effect -->
+        <main class="flex-1 overflow-y-auto bg-white/70 backdrop-blur-xl">
+            <!-- Header Bar -->
+            <!-- NEW: Added bg-white/70 and backdrop-blur-xl here too -->
+            <header class="sticky top-0 bg-white/70 backdrop-blur-xl shadow-sm border-b border-slate-200/80 p-4 z-10">
+                <div class="flex justify-between items-center">
+                    <!-- Search Bar -->
+                    <div class="relative">
+                        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
+                            <i class="fas fa-search"></i>
+                        </span>
+                        <input type="text" id="main-search-bar" placeholder="Search..." class="w-72 bg-slate-100/80 border border-slate-200 rounded-lg py-2 pl-10 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+                    </div>
+                    <!-- User Profile (Fake) -->
+                    <div class="flex items-center gap-4">
+                        <i class="fas fa-bell text-slate-500 hover:text-indigo-600 cursor-pointer transition-colors"></i>
+                        <div class="flex items-center gap-2">
+                            <img src="https://placehold.co/40x40/6366f1/white?text=A" alt="Admin" class="w-10 h-10 rounded-full border-2 border-indigo-400">
+                            <div>
+                                <h4 class="font-semibold text-sm text-slate-800">Admin User</h4>
+                                <p class="text-xs text-slate-500">Librarian</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </header>
             
-            <!-- Dashboard Section -->
-            <div id="dashboard" class="active space-y-6">
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <div class="bg-white p-6 rounded-2xl shadow-md">
-                        <i class="fas fa-book text-3xl text-blue-500 mb-3"></i>
-                        <h2 class="text-xl font-semibold text-gray-700">Total Books</h2>
-                        <p id="stats-total-books" class="text-4xl font-bold text-gray-900 mt-2">0</p>
+            <!-- Page Content -->
+            <div class="p-8">
+
+                <!-- Section: Dashboard -->
+                <section id="dashboard" class="content-section">
+                    <h2 class="text-4xl font-bold text-slate-800 mb-8">Dashboard Overview</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                        <!-- Stat Cards (Unchanged, but now "float" on the glass) -->
+                        <div class="bg-white/90 p-6 rounded-2xl shadow-lg border-b-4 border-indigo-500 transition-all duration-300 hover:shadow-xl transform hover:-translate-y-1">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-sm font-medium text-slate-500 uppercase">Total Books</p>
+                                    <p id="stat-total-books" class="text-4xl font-bold text-slate-900 mt-2">0</p>
+                                </div>
+                                <div class="w-16 h-16 bg-indigo-100 rounded-full flex items-center justify-center">
+                                    <i class="fas fa-book text-3xl text-indigo-600"></i>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bg-white/90 p-6 rounded-2xl shadow-lg border-b-4 border-green-500 transition-all duration-300 hover:shadow-xl transform hover:-translate-y-1">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-sm font-medium text-slate-500 uppercase">Total Members</p>
+                                    <p id="stat-total-members" class="text-4xl font-bold text-slate-900 mt-2">0</p>
+                                </div>
+                                <div class="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center">
+                                    <i class="fas fa-users text-3xl text-green-600"></i>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bg-white/90 p-6 rounded-2xl shadow-lg border-b-4 border-yellow-500 transition-all duration-300 hover:shadow-xl transform hover:-translate-y-1">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-sm font-medium text-slate-500 uppercase">Books on Loan</p>
+                                    <p id="stat-books-loaned" class="text-4xl font-bold text-slate-900 mt-2">0</p>
+                                </div>
+                                <div class="w-16 h-16 bg-yellow-100 rounded-full flex items-center justify-center">
+                                    <i class="fas fa-hourglass-half text-3xl text-yellow-600"></i>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bg-white/90 p-6 rounded-2xl shadow-lg border-b-4 border-purple-500 transition-all duration-300 hover:shadow-xl transform hover:-translate-y-1">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-sm font-medium text-slate-500 uppercase">Upcoming Events</p>
+                                    <p id="stat-total-events" class="text-4xl font-bold text-slate-900 mt-2">0</p>
+                                </div>
+                                <div class="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center">
+                                    <i class="fas fa-calendar-alt text-3xl text-purple-600"></i>
+                                </div>
+                            </div>
+                        </div>
                     </div>
-                    <div class="bg-white p-6 rounded-2xl shadow-md">
-                        <i class="fas fa-users text-3xl text-green-500 mb-3"></i>
-                        <h2 class="text-xl font-semibold text-gray-700">Total Members</h2>
-                        <p id="stats-total-members" class="text-4xl font-bold text-gray-900 mt-2">0</p>
+
+                    <!-- NEW: Charts and Activity -->
+                    <div class="mt-12 grid grid-cols-1 lg:grid-cols-3 gap-8">
+                        <!-- Bar Chart -->
+                        <div class="lg:col-span-2 bg-white/90 rounded-2xl shadow-lg p-6 border border-slate-200/80">
+                            <h3 class="text-2xl font-bold text-slate-800 mb-6">New Books vs. New Members (Last 7 Days)</h3>
+                            <div class="h-80">
+                                <canvas id="dashboard-chart"></canvas>
+                            </div>
+                        </div>
+                        
+                        <!-- Recent Activity -->
+                        <div class="bg-white/90 rounded-2xl shadow-lg p-6 border border-slate-200/80">
+                            <h3 class="text-2xl font-bold text-slate-800 mb-6">Live Activity</h3>
+                            <div id="recent-activity-list" class="space-y-4 max-h-80 overflow-y-auto">
+                                <p class="text-slate-500">Loading recent activity...</p>
+                            </div>
+                        </div>
                     </div>
-                    <div class="bg-white p-6 rounded-2xl shadow-md">
-                        <i class="fas fa-exchange-alt text-3xl text-yellow-500 mb-3"></i>
-                        <h2 class="text-xl font-semibold text-gray-700">Books on Loan</h2>
-                        <p id="stats-on-loan" class="text-4xl font-bold text-gray-900 mt-2">0</M>
+
+                </section>
+
+                <!-- Section: Book Management -->
+                <section id="books" class="content-section hidden">
+                    <div class="flex justify-between items-center mb-8">
+                        <h2 class="text-4xl font-bold text-slate-800">Book Management</h2>
+                        <button id="show-add-book-modal" class="flex items-center bg-indigo-600 text-white px-5 py-3 rounded-lg font-medium hover:bg-indigo-700 transition duration-300 shadow-md transform hover:scale-105">
+                            <i class="fas fa-plus mr-2"></i>
+                            Add New Book
+                        </button>
                     </div>
-                </div>
-                <!-- Future chart/summary space -->
+                    <!-- NEW: Added bg-white/90 -->
+                    <div class="bg-white/90 rounded-2xl shadow-lg p-6 border border-slate-200/80">
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-slate-200">
+                                <thead class="bg-slate-50/80">
+                                    <tr>
+                                        <!-- NEW: Added sortable headers -->
+                                        <th scope="col" class="sortable-header px-6 py-3 text-left text-xs font-bold text-slate-600 uppercase tracking-wider" onclick="sortTable('books', 'isbn')">
+                                            ISBN <i class="fas fa-sort sort-icon"></i>
+                                        </th>
+                                        <th scope="col" class="sortable-header px-6 py-3 text-left text-xs font-bold text-slate-600 uppercase tracking-wider" onclick="sortTable('books', 'title')">
+                                            Title <i class="fas fa-sort sort-icon"></i>
+                                        </th>
+                                        <th scope="col" class="sortable-header px-6 py-3 text-left text-xs font-bold text-slate-600 uppercase tracking-wider" onclick="sortTable('books', 'author')">
+                                            Author <i class="fas fa-sort sort-icon"></i>
+                                        </th>
+                                        <th scope="col" class="sortable-header px-6 py-3 text-left text-xs font-bold text-slate-600 uppercase tracking-wider" onclick="sortTable('books', 'status')">
+                                            Status <i class="fas fa-sort sort-icon"></i>
+                                        </th>
+                                        <th scope="col" class="px-6 py-3 text-right text-xs font-bold text-slate-600 uppercase tracking-wider">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="book-list" class="bg-white/80 divide-y divide-slate-200/80">
+                                    <tr><td colspan="5" class="px-6 py-4 text-center text-slate-500">Loading books...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Section: Member Management -->
+                <section id="members" class="content-section hidden">
+                    <div class="flex justify-between items-center mb-8">
+                        <h2 class="text-4xl font-bold text-slate-800">Member Management</h2>
+                        <button id="show-add-member-modal" class="flex items-center bg-indigo-600 text-white px-5 py-3 rounded-lg font-medium hover:bg-indigo-700 transition duration-300 shadow-md transform hover:scale-105">
+                            <i class="fas fa-user-plus mr-2"></i>
+                            Add New Member
+                        </button>
+                    </div>
+                    <!-- NEW: Added bg-white/90 -->
+                    <div class="bg-white/90 rounded-2xl shadow-lg p-6 border border-slate-200/80">
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-slate-200">
+                                <thead class="bg-slate-50/80">
+                                    <tr>
+                                        <!-- NEW: Added sortable headers -->
+                                        <th scope="col" class="sortable-header px-6 py-3 text-left text-xs font-bold text-slate-600 uppercase tracking-wider" onclick="sortTable('members', 'id')">
+                                            Member ID <i class="fas fa-sort sort-icon"></i>
+                                        </th>
+                                        <th scope="col" class="sortable-header px-6 py-3 text-left text-xs font-bold text-slate-600 uppercase tracking-wider" onclick="sortTable('members', 'name')">
+                                            Name <i class="fas fa-sort sort-icon"></i>
+                                        </th>
+                                        <th scope="col" class="sortable-header px-6 py-3 text-left text-xs font-bold text-slate-600 uppercase tracking-wider" onclick="sortTable('members', 'email')">
+                                            Email <i class="fas fa-sort sort-icon"></i>
+                                        </th>
+                                        <th scope="col" class="sortable-header px-6 py-3 text-left text-xs font-bold text-slate-600 uppercase tracking-wider" onclick="sortTable('members', 'join_date')">
+                                            Join Date <i class="fas fa-sort sort-icon"></i>
+                                        </th>
+                                        <th scope="col" class="px-6 py-3 text-right text-xs font-bold text-slate-600 uppercase tracking-wider">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="member-list" class="bg-white/80 divide-y divide-slate-200/80">
+                                    <tr><td colspan="5" class="px-6 py-4 text-center text-slate-500">Loading members...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Section: Circulation -->
+                <section id="circulation" class="content-section hidden">
+                    <h2 class="text-4xl font-bold text-slate-800 mb-8">Circulation</h2>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        <!-- Issue Book Form -->
+                        <!-- NEW: Added bg-white/90 -->
+                        <div class="bg-white/90 rounded-2xl shadow-lg p-6 border border-slate-200/80">
+                            <h3 class="text-2xl font-bold text-slate-800 mb-6">Issue a Book</h3>
+                            <form id="issue-book-form">
+                                <!-- NEW: Smart Autocomplete for Book -->
+                                <div class="mb-4 relative">
+                                    <label for="issue-book-name" class="block text-sm font-medium text-slate-700 mb-1">Book Title</label>
+                                    <input type="text" id="issue-book-name" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent" placeholder="Start typing book title..." required>
+                                    <input type="hidden" id="issue-book-id">
+                                    <div id="issue-book-results" class="autocomplete-results hidden"></div>
+                                </div>
+                                <!-- NEW: Smart Autocomplete for Member -->
+                                <div class="mb-6 relative">
+                                    <label for="issue-member-name" class="block text-sm font-medium text-slate-700 mb-1">Member Name</label>
+                                    <input type="text" id="issue-member-name" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent" placeholder="Start typing member name..." required>
+                                    <input type="hidden" id="issue-member-id">
+                                    <div id="issue-member-results" class="autocomplete-results hidden"></div>
+                                </div>
+                                <button type="submit" class="w-full flex items-center justify-center bg-indigo-600 text-white px-5 py-3 rounded-lg font-medium hover:bg-indigo-700 transition duration-300 shadow-md transform hover:scale-105">
+                                    <i class="fas fa-check mr-2"></i>
+                                    Issue Book
+                                </button>
+                            </form>
+                        </div>
+                        <!-- Return Book Form -->
+                        <!-- NEW: Added bg-white/90 -->
+                        <div class="bg-white/90 rounded-2xl shadow-lg p-6 border border-slate-200/80">
+                            <h3 class="text-2xl font-bold text-slate-800 mb-6">Return a Book</h3>
+                            <form id="return-book-form">
+                                <div class="mb-4">
+                                    <label for="return-loan-id" class="block text-sm font-medium text-slate-700 mb-1">Loan ID (or Book ID)</label>
+                                    <input type="text" id="return-loan-id" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent" placeholder="Enter Loan ID or Book ID" required>
+                                </div>
+                                <button type="submit" class="w-full flex items-center justify-center bg-green-600 text-white px-5 py-3 rounded-lg font-medium hover:bg-green-700 transition duration-300 shadow-md transform hover:scale-105">
+                                    <i class="fas fa-undo-alt mr-2"></i>
+                                    Return Book
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- Active Loans Table -->
+                    <!-- NEW: Added bg-white/90 -->
+                    <div class="mt-8 bg-white/90 rounded-2xl shadow-lg p-6 border border-slate-200/80">
+                        <h3 class="text-2xl font-bold text-slate-800 mb-6">Active Loans</h3>
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-slate-200">
+                                <thead class="bg-slate-50/80">
+                                    <tr>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-slate-600 uppercase tracking-wider">Loan ID</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-slate-600 uppercase tracking-wider">Book Title</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-slate-600 uppercase tracking-wider">Member Name</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-slate-600 uppercase tracking-wider">Issue Date</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-slate-600 uppercase tracking-wider">Due Date</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="loan-list" class="bg-white/80 divide-y divide-slate-200/80">
+                                    <tr><td colspan="5" class="px-6 py-4 text-center text-slate-500">Loading active loans...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Section: Event Management -->
+                <section id="events" class="content-section hidden">
+                    <h2 class="text-4xl font-bold text-slate-800 mb-8">Event Management</h2>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        <!-- Create Event Form -->
+                        <div class="bg-white/90 rounded-2xl shadow-lg p-6 border border-slate-200/80">
+                            <h3 class="text-2xl font-bold text-slate-800 mb-6">Create New Event</h3>
+                            <form id="create-event-form">
+                                <div class="mb-4">
+                                    <label for="event-name" class="block text-sm font-medium text-slate-700 mb-1">Event Name</label>
+                                    <input type="text" id="event-name" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent" required>
+                                </div>
+                                <div class="mb-6">
+                                    <label for="event-date" class="block text-sm font-medium text-slate-700 mb-1">Event Date</label>
+                                    <input type="date" id="event-date" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent" required>
+                                </div>
+                                <button type="submit" class="w-full flex items-center justify-center bg-indigo-600 text-white px-5 py-3 rounded-lg font-medium hover:bg-indigo-700 transition duration-300 shadow-md transform hover:scale-105">
+                                    <i class="fas fa-plus mr-2"></i>
+                                    Create Event
+                                </button>
+                            </form>
+                        </div>
+                        <!-- Register Member Form -->
+                        <div class="bg-white/90 rounded-2xl shadow-lg p-6 border border-slate-200/80">
+                            <h3 class="text-2xl font-bold text-slate-800 mb-6">Register Member for Event</h3>
+                            <form id="register-event-form">
+                                <div class="mb-4">
+                                    <label for="register-event-id" class="block text-sm font-medium text-slate-700 mb-1">Select Event</label>
+                                    <select id="register-event-id" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent" required>
+                                        <option value="">Loading events...</option>
+                                    </select>
+                                </div>
+                                <div class="mb-6">
+                                    <label for="register-member-id" class="block text-sm font-medium text-slate-700 mb-1">Select Member</label>
+                                    <select id="register-member-id" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent" required>
+                                        <option value="">Loading members...</option>
+                                    </select>
+                                </div>
+                                <button type="submit" class="w-full flex items-center justify-center bg-green-600 text-white px-5 py-3 rounded-lg font-medium hover:bg-green-700 transition duration-300 shadow-md transform hover:scale-105">
+                                    <i class="fas fa-ticket-alt mr-2"></i>
+                                    Generate Pass
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- Event Registrations Table -->
+                    <div class="mt-8 bg-white/90 rounded-2xl shadow-lg p-6 border border-slate-200/80">
+                        <h3 class="text-2xl font-bold text-slate-800 mb-6">Event Passes & Registrations</h3>
+                        <div class="mb-4">
+                            <label for="view-registrations-event-id" class="block text-sm font-medium text-slate-700 mb-1">View Registrations for Event:</label>
+                            <select id="view-registrations-event-id" class="w-full max-w-xs px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+                                <option value="">Select an event</option>
+                            </select>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-slate-200">
+                                <thead class="bg-slate-50/80">
+                                    <tr>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-slate-600 uppercase tracking-wider">Member Name</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-slate-600 uppercase tracking-wider">Pass ID (Token)</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-slate-600 uppercase tracking-wider">Status</th>
+                                        <th scope="col" class="px-6 py-3 text-right text-xs font-bold text-slate-600 uppercase tracking-wider">View Pass</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="registration-list" class="bg-white/80 divide-y divide-slate-200/80">
+                                    <tr><td colspan="4" class="px-6 py-4 text-center text-slate-500">Select an event to see registrations.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+                
             </div>
-
-            <!-- Book Management Section -->
-            <div id="books" class="bg-white p-6 rounded-2xl shadow-md">
-                <div class="flex justify-between items-center mb-4">
-                    <h2 class="text-2xl font-semibold text-gray-800">Book List</h2>
-                    <button id="add-book-btn" class="bg-blue-600 text-white px-5 py-2 rounded-lg font-medium hover:bg-blue-700 transition duration-300 shadow-md">
-                        <i class="fas fa-plus mr-2"></i>Add Book
-                    </button>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-gray-200">
-                        <thead class="bg-gray-50">
-                            <tr>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ISBN</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Title</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Author</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                                <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody id="book-list" class="bg-white divide-y divide-gray-200">
-                            <!-- JS will populate this -->
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            <!-- Member Management Section -->
-            <div id="members" class="bg-white p-6 rounded-2xl shadow-md">
-                <div class="flex justify-between items-center mb-4">
-                    <h2 class="text-2xl font-semibold text-gray-800">Member List</h2>
-                    <button id="add-member-btn" class="bg-blue-600 text-white px-5 py-2 rounded-lg font-medium hover:bg-blue-700 transition duration-300 shadow-md">
-                        <i class="fas fa-plus mr-2"></i>Add Member
-                    </button>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-gray-200">
-                        <thead class="bg-gray-50">
-                            <tr>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Join Date</th>
-                                <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody id="member-list" class="bg-white divide-y divide-gray-200">
-                            <!-- JS will populate this -->
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            <!-- Circulation Section -->
-            <div id="circulation" class="space-y-6">
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <!-- Issue Book Card -->
-                    <div class="bg-white p-6 rounded-2xl shadow-md">
-                        <h2 class="text-2xl font-semibold text-gray-800 mb-4">Issue Book</h2>
-                        <form id="issue-book-form" class="space-y-4">
-                            <div>
-                                <label for="issue-book-id" class="block text-sm font-medium text-gray-700">Book</label>
-                                <select id="issue-book-id" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
-                                    <option value="">Select a book...</option>
-                                    <!-- JS will populate available books -->
-                                </select>
-                            </div>
-                            <div>
-                                <label for="issue-member-id" class="block text-sm font-medium text-gray-700">Member</label>
-                                <select id="issue-member-id" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
-                                    <option value="">Select a member...</option>
-                                    <!-- JS will populate members -->
-                                </select>
-                            </div>
-                            <button type="submit" class="w-full bg-blue-600 text-white px-5 py-2 rounded-lg font-medium hover:bg-blue-700 transition duration-300 shadow-md">Issue Book</button>
-                        </form>
-                    </div>
-                    <!-- Return Book Card -->
-                    <div class="bg-white p-6 rounded-2xl shadow-md">
-                        <h2 class="text-2xl font-semibold text-gray-800 mb-4">Return Book</h2>
-                        <form id="return-book-form" class="space-y-4">
-                            <div>
-                                <label for="return-book-id" class="block text-sm font-medium text-gray-700">Book on Loan</label>
-                                <select id="return-book-id" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
-                                    <option value="">Select a book to return...</option>
-                                    <!-- JS will populate loaned books -->
-                                </select>
-                            </div>
-                            <button type="submit" class="w-full bg-yellow-500 text-white px-5 py-2 rounded-lg font-medium hover:bg-yellow-600 transition duration-300 shadow-md">Return Book</button>
-                        </form>
-                    </div>
-                </div>
-                <!-- Active Loans Table -->
-                <div class="bg-white p-6 rounded-2xl shadow-md">
-                    <h2 class="text-2xl font-semibold text-gray-800 mb-4">Active Loans</h2>
-                    <div class="overflow-x-auto">
-                        <table class="min-w-full divide-y divide-gray-200">
-                            <thead class="bg-gray-50">
-                                <tr>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Book Title</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Member Name</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Issue Date</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Due Date</th>
-                                </tr>
-                            </thead>
-                            <tbody id="loan-list" class="bg-white divide-y divide-gray-200">
-                                <!-- JS will populate this -->
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Event Management Section -->
-            <div id="events" class="space-y-6">
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <!-- Create Event Card -->
-                    <div class="bg-white p-6 rounded-2xl shadow-md">
-                        <h2 class="text-2xl font-semibold text-gray-800 mb-4">Create New Event</h2>
-                        <form id="create-event-form" class="space-y-4">
-                            <div>
-                                <label for="event-name" class="block text-sm font-medium text-gray-700">Event Name</label>
-                                <input type="text" id="event-name" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500" required>
-                            </div>
-                            <div>
-                                <label for="event-date" class="block text-sm font-medium text-gray-700">Event Date</label>
-                                <input type="date" id="event-date" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500" required>
-                            </div>
-                            <button type="submit" class="w-full bg-green-600 text-white px-5 py-2 rounded-lg font-medium hover:bg-green-700 transition duration-300 shadow-md">Create Event</button>
-                        </form>
-                    </div>
-                    <!-- Register for Event Card -->
-                    <div class="bg-white p-6 rounded-2xl shadow-md">
-                        <h2 class="text-2xl font-semibold text-gray-800 mb-4">Register Member for Event</h2>
-                        <form id="register-event-form" class="space-y-4">
-                            <div>
-                                <label for="register-event-id" class="block text-sm font-medium text-gray-700">Event</label>
-                                <select id="register-event-id" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
-                                    <option value="">Select an event...</option>
-                                    <!-- JS will populate events -->
-                                </select>
-                            </div>
-                            <div>
-                                <label for="register-member-id" class="block text-sm font-medium text-gray-700">Member</label>
-                                <select id="register-member-id" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
-                                    <option value="">Select a member...</option>
-                                    <!-- JS will populate members -->
-                                </select>
-                            </div>
-                            <button type="submit" class="w-full bg-blue-600 text-white px-5 py-2 rounded-lg font-medium hover:bg-blue-700 transition duration-300 shadow-md">Register Member</L>
-                        </form>
-                    </div>
-                </div>
-                <!-- Event List & Registrations Table -->
-                <div class="bg-white p-6 rounded-2xl shadow-md">
-                    <h2 class="text-2xl font-semibold text-gray-800 mb-4">Events and Registrations</h2>
-                    <div class="overflow-x-auto">
-                        <table class="min-w-full divide-y divide-gray-200">
-                            <thead class="bg-gray-50">
-                                <tr>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Event Name</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Registrations</th>
-                                    <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody id="event-list" class="bg-white divide-y divide-gray-200">
-                                <!-- JS will populate this -->
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-        </div>
-    </main>
-
-    <!-- Global Toast Notification -->
-    <div id="toast" class="fixed bottom-5 right-5 bg-gray-800 text-white px-5 py-3 rounded-lg shadow-lg transition-all transform translate-x-full opacity-0">
-        <span id="toast-message"></span>
+        </main>
     </div>
 
-    <!-- Modals -->
-
-    <!-- Book Modal (Add/Edit) -->
-    <div id="book-modal" class="fixed inset-0 bg-gray-600 bg-opacity-75 flex items-center justify-center p-4 hidden">
-        <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6">
-            <h2 id="book-modal-title" class="text-2xl font-semibold text-gray-800 mb-4">Add New Book</h2>
-            <form id="book-form" class="space-y-4">
-                <input type="hidden" id="book-id">
-                <div>
-                    <label for="book-isbn" class="block text-sm font-medium text-gray-700">ISBN</label>
-                    <input type="text" id="book-isbn" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500" required>
+    <!-- Modals (Add, Edit, View Pass) -->
+    <!-- All modals updated with bg-white (solid) to stand out on the blurred background -->
+    
+    <!-- Add Book Modal -->
+    <div id="add-book-modal" class="modal-backdrop fixed inset-0 bg-black/60 flex items-center justify-center hidden opacity-0 z-50">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 p-8 transform scale-95 modal-box">
+            <div class="sm:flex sm:items-start">
+                <div class="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-indigo-100 sm:mx-0 sm:h-10 sm:w-10">
+                    <i class="fas fa-book text-indigo-600"></i>
                 </div>
-                <div>
-                    <label for="book-title" class="block text-sm font-medium text-gray-700">Title</label>
-                    <input type="text" id="book-title" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500" required>
+                <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left">
+                    <h3 class="text-2xl font-bold text-slate-800">Add a New Book</h3>
                 </div>
-                <div>
-                    <label for="book-author" class="block text-sm font-medium text-gray-700">Author</label>
-                    <input type="text" id="book-author" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500" required>
+            </div>
+            <form id="add-book-form" class="mt-6">
+                <div class="mb-4">
+                    <label for="add-book-isbn" class="block text-sm font-medium text-slate-700 mb-1">ISBN</label>
+                    <input type="text" id="add-book-isbn" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent" required>
                 </div>
-                <div class="flex justify-end gap-3 pt-2">
-                    <button type="button" id="cancel-book-modal" class="bg-gray-200 text-gray-700 px-5 py-2 rounded-lg font-medium hover:bg-gray-300 transition duration-300">Cancel</button>
-                    <button type="submit" class="bg-blue-600 text-white px-5 py-2 rounded-lg font-medium hover:bg-blue-700 transition duration-300 shadow-md">Save Book</button>
+                <div class="mb-4">
+                    <label for="add-book-title" class="block text-sm font-medium text-slate-700 mb-1">Title</label>
+                    <input type="text" id="add-book-title" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent" required>
+                </div>
+                <div class="mb-4">
+                    <label for="add-book-author" class="block text-sm font-medium text-slate-700 mb-1">Author</label>
+                    <input type="text" id="add-book-author" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent" required>
+                </div>
+                <div class="flex justify-end gap-4 mt-8">
+                    <button type="button" class="modal-close px-5 py-2 rounded-lg text-slate-600 hover:bg-slate-100 transition duration-200 font-medium">Cancel</button>
+                    <button type="submit" class="px-5 py-2 rounded-lg bg-indigo-600 text-white font-medium hover:bg-indigo-700 transition duration-200 shadow-md">Add Book</button>
                 </div>
             </form>
         </div>
     </div>
-
-    <!-- Member Modal (Add/Edit) -->
-    <div id="member-modal" class="fixed inset-0 bg-gray-600 bg-opacity-75 flex items-center justify-center p-4 hidden">
-        <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6">
-            <h2 id="member-modal-title" class="text-2xl font-semibold text-gray-800 mb-4">Add New Member</h2>
-            <form id="member-form" class="space-y-4">
-                <input type="hidden" id="member-id">
-                <div>
-                    <label for="member-name" class="block text-sm font-medium text-gray-700">Name</label>
-                    <input type="text" id="member-name" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500" required>
+    
+    <!-- Edit Book Modal -->
+    <div id="edit-book-modal" class="modal-backdrop fixed inset-0 bg-black/60 flex items-center justify-center hidden opacity-0 z-50">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 p-8 transform scale-95 modal-box">
+            <div class="sm:flex sm:items-start">
+                <div class="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-indigo-100 sm:mx-0 sm:h-10 sm:w-10">
+                    <i class="fas fa-edit text-indigo-600"></i>
                 </div>
-                <div>
-                    <label for="member-email" class="block text-sm font-medium text-gray-700">Email</label>
-                    <input type="email" id="member-email" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500" required>
+                <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left">
+                    <h3 class="text-2xl font-bold text-slate-800">Edit Book</h3>
                 </div>
-                <div id="password-field" class="space-y-1">
-                    <label for="member-password" class="block text-sm font-medium text-gray-700">Password</label>
-                    <input type="password" id="member-password" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500" placeholder="Required for new members">
+            </div>
+            <form id="edit-book-form" class="mt-6">
+                <input type="hidden" id="edit-book-id">
+                <div class="mb-4">
+                    <label for="edit-book-isbn" class="block text-sm font-medium text-slate-700 mb-1">ISBN</label>
+                    <input type="text" id="edit-book-isbn" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent" required>
                 </div>
-                <div class="flex justify-end gap-3 pt-2">
-                    <button type="button" id="cancel-member-modal" class="bg-gray-200 text-gray-700 px-5 py-2 rounded-lg font-medium hover:bg-gray-300 transition duration-300">Cancel</button>
-                    <button type="submit" class="bg-blue-600 text-white px-5 py-2 rounded-lg font-medium hover:bg-blue-700 transition duration-300 shadow-md">Save Member</button>
+                <div class="mb-4">
+                    <label for="edit-book-title" class="block text-sm font-medium text-slate-700 mb-1">Title</label>
+                    <input type="text" id="edit-book-title" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent" required>
+                </div>
+                <div class="mb-4">
+                    <label for="edit-book-author" class="block text-sm font-medium text-slate-700 mb-1">Author</label>
+                    <input type="text" id="edit-book-author" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent" required>
+                </div>
+                <div class="mb-4">
+                    <label for="edit-book-status" class="block text-sm font-medium text-slate-700 mb-1">Status</label>
+                    <select id="edit-book-status" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent" required>
+                        <option value="Available">Available</option>
+                        <option value="Loaned">Loaned</option>
+                    </select>
+                </div>
+                <div class="flex justify-end gap-4 mt-8">
+                    <button type="button" class="modal-close px-5 py-2 rounded-lg text-slate-600 hover:bg-slate-100 transition duration-200 font-medium">Cancel</button>
+                    <button type="submit" class="px-5 py-2 rounded-lg bg-indigo-600 text-white font-medium hover:bg-indigo-700 transition duration-200 shadow-md">Save Changes</button>
                 </div>
             </form>
         </div>
     </div>
-
-    <!-- Event Pass QR Code Modal -->
-    <div id="qr-pass-modal" class="fixed inset-0 bg-gray-600 bg-opacity-75 flex items-center justify-center p-4 hidden">
-        <div class="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 text-center">
-            <h2 id="qr-modal-title" class="text-2xl font-semibold text-gray-800 mb-2">Event Pass</h2>
-            <p id="qr-modal-member" class="text-lg text-gray-700"></p>
-            <p id="qr-modal-event" class="text-lg text-gray-600 mb-4"></p>
-            <div class="flex justify-center my-4">
-                <canvas id="qr-canvas" class="border border-gray-300 rounded-lg"></canvas>
+    
+    <!-- Add Member Modal -->
+    <div id="add-member-modal" class="modal-backdrop fixed inset-0 bg-black/60 flex items-center justify-center hidden opacity-0 z-50">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 p-8 transform scale-95 modal-box">
+            <div class="sm:flex sm:items-start">
+                <div class="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-green-100 sm:mx-0 sm:h-10 sm:w-10">
+                    <i class="fas fa-user-plus text-green-600"></i>
+                </div>
+                <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left">
+                    <h3 class="text-2xl font-bold text-slate-800">Add a New Member</h3>
+                </div>
             </div>
-            <p class="text-sm text-gray-500 mb-1">Pass Token (Scan this)</p>
-            <code id="qr-modal-token" class="text-xs bg-gray-100 p-2 rounded-md block break-all"></code>
-            <button type="button" id="close-qr-modal" class="mt-6 w-full bg-blue-600 text-white px-5 py-2 rounded-lg font-medium hover:bg-blue-700 transition duration-300">Close</l>
+            <form id="add-member-form" class="mt-6">
+                <div class="mb-4">
+                    <label for="add-member-name" class="block text-sm font-medium text-slate-700 mb-1">Name</label>
+                    <input type="text" id="add-member-name" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent" required>
+                </div>
+                <div class="mb-4">
+                    <label for="add-member-email" class="block text-sm font-medium text-slate-700 mb-1">Email</label>
+                    <input type="email" id="add-member-email" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent" required>
+                </div>
+                <div class="mb-4">
+                    <label for="add-member-password" class="block text-sm font-medium text-slate-700 mb-1">Password</label>
+                    <input type="password" id="add-member-password" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent" required>
+                </div>
+                <div class="flex justify-end gap-4 mt-8">
+                    <button type="button" class="modal-close px-5 py-2 rounded-lg text-slate-600 hover:bg-slate-100 transition duration-200 font-medium">Cancel</button>
+                    <button type="submit" class="px-5 py-2 rounded-lg bg-indigo-600 text-white font-medium hover:bg-indigo-700 transition duration-200 shadow-md">Add Member</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Edit Member Modal -->
+    <div id="edit-member-modal" class="modal-backdrop fixed inset-0 bg-black/60 flex items-center justify-center hidden opacity-0 z-50">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 p-8 transform scale-95 modal-box">
+            <div class="sm:flex sm:items-start">
+                <div class="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-green-100 sm:mx-0 sm:h-10 sm:w-10">
+                    <i class="fas fa-user-edit text-green-600"></i>
+                </div>
+                <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left">
+                    <h3 class="text-2xl font-bold text-slate-800">Edit Member</h3>
+                </div>
+            </div>
+            <form id="edit-member-form" class="mt-6">
+                <input type="hidden" id="edit-member-id">
+                <div class="mb-4">
+                    <label for="edit-member-name" class="block text-sm font-medium text-slate-700 mb-1">Name</label>
+                    <input type="text" id="edit-member-name" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent" required>
+                </div>
+                <div class="mb-4">
+                    <label for="edit-member-email" class="block text-sm font-medium text-slate-700 mb-1">Email</label>
+                    <input type="email" id="edit-member-email" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent" required>
+                </div>
+                <div class="mb-4">
+                    <label for="edit-member-password" class="block text-sm font-medium text-slate-700 mb-1">New Password (optional)</label>
+                    <input type="password" id="edit-member-password" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent" placeholder="Leave blank to keep current password">
+                </div>
+                <div class="flex justify-end gap-4 mt-8">
+                    <button type="button" class="modal-close px-5 py-2 rounded-lg text-slate-600 hover:bg-slate-100 transition duration-200 font-medium">Cancel</button>
+                    <button type="submit" class="px-5 py-2 rounded-lg bg-indigo-600 text-white font-medium hover:bg-indigo-700 transition duration-200 shadow-md">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- View Pass Modal -->
+    <div id="view-pass-modal" class="modal-backdrop fixed inset-0 bg-black/60 flex items-center justify-center hidden opacity-0 z-50">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 p-8 text-center transform scale-95 modal-box">
+            <h3 id="pass-modal-title" class="text-2xl font-bold text-slate-800 mb-2">Event Pass</h3>
+            <p id="pass-modal-member" class="text-lg text-slate-600 mb-4"></p>
+            <div id="pass-modal-qr" class="flex justify-center my-6">
+                <!-- QR code canvas will be appended here -->
+            </div>
+            <p id="pass-modal-token" class="text-xs text-slate-500 break-all"></p>
+            <button type="button" class="modal-close mt-8 w-full px-5 py-2 rounded-lg bg-slate-200 text-slate-700 font-medium hover:bg-slate-300 transition duration-200">Close</button>
         </div>
     </div>
 
-    <!-- View Registrations Modal -->
-    <div id="view-regs-modal" class="fixed inset-0 bg-gray-600 bg-opacity-75 flex items-center justify-center p-4 hidden">
-        <div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl p-6">
-            <h2 id="view-regs-modal-title" class="text-2xl font-semibold text-gray-800 mb-4">Registrations</h2>
-            <div class="max-h-96 overflow-y-auto">
-                <table class="min-w-full divide-y divide-gray-200">
-                    <thead class="bg-gray-50">
-                        <tr>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Member</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                            <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Pass</th>
-                        </tr>
-                    </thead>
-                    <tbody id="registration-list" class="bg-white divide-y divide-gray-200">
-                        <!-- JS will populate this -->
-                    </tbody>
-                </table>
-            </div>
-             <div class="flex justify-end gap-3 pt-4">
-                <button type="button" id="close-regs-modal" class="bg-gray-200 text-gray-700 px-5 py-2 rounded-lg font-medium hover:bg-gray-300 transition duration-300">Close</button>
-            </div>
-        </div>
+
+    <!-- Toast Notification -->
+    <div id="toast-container" class="fixed bottom-8 right-8 z-[100] space-y-3">
+        <!-- Toasts will be appended here -->
     </div>
 
 
+    <!-- JavaScript -->
     <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            const API_BASE_URL = window.location.origin;
+        // API Base URL
+        const API_BASE_URL = window.location.origin;
+        
+        // --- Global State for Data ---
+        let allBooks = [];
+        let allMembers = [];
+        let currentSort = { books: { key: 'title', asc: true }, members: { key: 'name', asc: true } };
+        let dashboardChartInstance = null;
 
-            // --- Global State ---
-            let allBooks = [];
-            let allMembers = [];
-            let allEvents = [];
-            let allLoans = [];
+        // --- Helper: Toast Notifications ---
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const bgColor = type === 'success' ? 'bg-green-600' : (type === 'error' ? 'bg-red-600' : 'bg-blue-600');
+            const icon = type === 'success' ? 'fa-check-circle' : (type === 'error' ? 'fa-exclamation-triangle' : 'fa-info-circle');
 
-            // --- UI Element Caching ---
-            const mainTitle = document.getElementById('main-title');
-            const mainContent = document.getElementById('main-content');
-            const navLinks = document.querySelectorAll('.nav-link');
+            toast.className = `toast ${bgColor} text-white px-6 py-4 rounded-xl shadow-lg flex items-center gap-3 max-w-sm`;
+            toast.innerHTML = `<i class="fas ${icon} text-xl"></i><span class="font-medium">${message}</span>`;
+            
+            container.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.remove();
+            }, 3000);
+        }
 
-            // --- Toast Notification ---
-            const toast = document.getElementById('toast');
-            const toastMessage = document.getElementById('toast-message');
-
-            function showToast(message, isError = false) {
-                toastMessage.textContent = message;
-                toast.classList.remove(isError ? 'bg-gray-800' : 'bg-red-600');
-                toast.classList.add(isError ? 'bg-red-600' : 'bg-gray-800');
-                toast.classList.remove('translate-x-full', 'opacity-0');
-                
+        // --- Helper: Modal Toggle ---
+        function toggleModal(modalId, show) {
+            const modal = document.getElementById(modalId);
+            const modalBox = modal.querySelector('.modal-box');
+            
+            if (show) {
+                modal.classList.remove('hidden');
                 setTimeout(() => {
-                    toast.classList.add('translate-x-full', 'opacity-0');
-                }, 3000);
+                    modal.classList.remove('opacity-0');
+                    if(modalBox) modalBox.classList.remove('scale-95');
+                }, 10);
+            } else {
+                modal.classList.add('opacity-0');
+                if(modalBox) modalBox.classList.add('scale-95');
+                setTimeout(() => {
+                    modal.classList.add('hidden');
+                }, 300);
             }
-
-            // --- API Fetch Utility ---
-            async function apiRequest(url, method = 'GET', body = null) {
-                try {
-                    const options = {
-                        method: method,
-                        headers: { 'Content-Type': 'application/json' },
-                    };
-                    if (body) {
-                        options.body = JSON.stringify(body);
-                    }
-                    
-                    const response = await fetch(`${API_BASE_URL}${url}`, options);
-                    
-                    if (!response.ok) {
-                        const errorData = await response.json();
-                        throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
-                    }
-                    
-                    // Handle 204 No Content (e.g., DELETE)
-                    if (response.status === 204 || response.headers.get('content-length') === '0') {
-                        return { success: true };
-                    }
-
-                    return await response.json();
-
-                } catch (error) {
-                    console.error(`API ${method} request to ${url} failed:`, error);
-                    showToast(error.message, true);
-                    throw error; // Re-throw to stop calling function
-                }
-            }
-
-            // --- Navigation ---
-            function showSection(hash) {
-                // Default to dashboard
-                if (!hash) hash = '#dashboard';
-
-                // Find the target section
-                const targetSection = document.querySelector(hash);
-                
-                // Deactivate all sections and links
-                mainContent.querySelectorAll('div.active').forEach(sec => sec.classList.remove('active'));
-                navLinks.forEach(link => link.classList.remove('active-nav-link', 'bg-gray-700'));
-
-                // Activate the target section and link
-                if (targetSection) {
-                    targetSection.classList.add('active');
-                    const activeLink = document.querySelector(`.nav-link[href="${hash}"]`);
-                    if (activeLink) {
-                        activeLink.classList.add('active-nav-link', 'bg-gray-700');
-                        // Update main title
-                        mainTitle.textContent = activeLink.querySelector('span').textContent;
-                    }
-                } else {
-                    // Fallback to dashboard if hash is invalid
-                    document.getElementById('dashboard').classList.add('active');
-                    document.querySelector('.nav-link[href="#dashboard"]').classList.add('active-nav-link', 'bg-gray-700');
-                    mainTitle.textContent = 'Dashboard';
-                }
-            }
-
-            window.addEventListener('hashchange', () => showSection(window.location.hash));
-            // Show initial section on load
-            showSection(window.location.hash);
-
-
-            // --- Dashboard ---
-            async function loadDashboardStats() {
-                try {
-                    const books = await apiRequest('/api/books');
-                    const members = await apiRequest('/api/members');
-                    const loans = await apiRequest('/api/loans');
-                    
-                    document.getElementById('stats-total-books').textContent = books.length;
-                    document.getElementById('stats-total-members').textContent = members.length;
-                    document.getElementById('stats-on-loan').textContent = loans.length;
-                } catch (error) {
-                    console.error('Error loading dashboard stats:', error);
-                }
-            }
-
-
-            // --- Book Management ---
-            const bookList = document.getElementById('book-list');
-            const bookModal = document.getElementById('book-modal');
-            const bookModalTitle = document.getElementById('book-modal-title');
-            const bookForm = document.getElementById('book-form');
-            const bookId = document.getElementById('book-id');
-            const bookIsbn = document.getElementById('book-isbn');
-            const bookTitle = document.getElementById('book-title');
-            const bookAuthor = document.getElementById('book-author');
-
-            async function loadBooks() {
-                try {
-                    allBooks = await apiRequest('/api/books');
-                    renderBooks();
-                    updateCirculationDropdowns(); // Update other sections
-                } catch (error) {
-                    console.error('Error loading books:', error);
-                }
-            }
-
-            function renderBooks() {
-                bookList.innerHTML = '';
-                if (allBooks.length === 0) {
-                    bookList.innerHTML = '<tr><td colspan="5" class="px-6 py-4 text-center text-gray-500">No books found.</td></tr>';
-                    return;
-                }
-                allBooks.forEach(book => {
-                    const row = `
-                        <tr class="hover:bg-gray-50">
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">${book.isbn}</td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${book.title}</td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">${book.author}</td>
-                            <td class="px-6 py-4 whitespace-nowrap">
-                                <span class="px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full 
-                                ${book.status === 'Available' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}">
-                                    ${book.status}
-                                </span>
-                            </td>
-                            <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
-                                <button data-id="${book.id}" class="edit-book-btn text-blue-600 hover:text-blue-900"><i class="fas fa-edit"></i></button>
-                                <button data-id="${book.id}" class="delete-book-btn text-red-600 hover:text-red-900"><i class="fas fa-trash"></i></button>
-                            </td>
-                        </tr>
-                    `;
-                    bookList.innerHTML += row;
+        }
+        
+        // Modal open/close listeners
+        document.addEventListener('DOMContentLoaded', () => {
+            // Add Book
+            document.getElementById('show-add-book-modal').addEventListener('click', () => toggleModal('add-book-modal', true));
+            // Add Member
+            document.getElementById('show-add-member-modal').addEventListener('click', () => toggleModal('add-member-modal', true));
+            
+            // Close buttons
+            document.querySelectorAll('.modal-close').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    toggleModal(btn.closest('.modal-backdrop').id, false);
                 });
-            }
-
-            function openBookModal(book = null) {
-                bookForm.reset();
-                if (book) {
-                    bookModalTitle.textContent = 'Edit Book';
-                    bookId.value = book.id;
-                    bookIsbn.value = book.isbn;
-                    bookTitle.value = book.title;
-                    bookAuthor.value = book.author;
-                } else {
-                    bookModalTitle.textContent = 'Add New Book';
-                    bookId.value = '';
-                }
-                bookModal.classList.remove('hidden');
-            }
-
-            function closeBookModal() {
-                bookModal.classList.add('hidden');
-            }
-
-            document.getElementById('add-book-btn').addEventListener('click', () => openBookModal());
-            document.getElementById('cancel-book-modal').addEventListener('click', closeBookModal);
-
-            bookForm.addEventListener('submit', async (e) => {
-                e.preventDefault();
-                const bookData = {
-                    isbn: bookIsbn.value,
-                    title: bookTitle.value,
-                    author: bookAuthor.value,
-                };
-                const id = bookId.value;
-                
-                try {
-                    if (id) {
-                        // Update
-                        await apiRequest(`/api/books/${id}`, 'PUT', bookData);
-                        showToast('Book updated successfully!');
-                    } else {
-                        // Create
-                        await apiRequest('/api/books', 'POST', bookData);
-                        showToast('Book added successfully!');
+            });
+            
+            // Close on backdrop click
+            document.querySelectorAll('.modal-backdrop').forEach(modal => {
+                modal.addEventListener('click', (e) => {
+                    if (e.target === modal) {
+                        toggleModal(modal.id, false);
                     }
-                    closeBookModal();
-                    await loadBooks(); // Reload list
-                    await loadDashboardStats(); // Reload stats
-                } catch (error) {
-                    console.error('Failed to save book:', error);
-                    // Toast is already shown by apiRequest
-                }
+                });
             });
 
-            bookList.addEventListener('click', async (e) => {
-                const editBtn = e.target.closest('.edit-book-btn');
-                const deleteBtn = e.target.closest('.delete-book-btn');
+            // Search Bar Listener
+            document.getElementById('main-search-bar').addEventListener('input', (e) => {
+                filterTables(e.target.value);
+            });
+            
+            // --- NEW: Autocomplete Listeners ---
+            setupAutocomplete('issue-book-name', 'issue-book-results', 'issue-book-id', 'books');
+            setupAutocomplete('issue-member-name', 'issue-member-results', 'issue-member-id', 'members');
 
-                if (editBtn) {
-                    const id = editBtn.dataset.id;
-                    const book = allBooks.find(b => b.id == id);
-                    if (book) openBookModal(book);
+            // Hide autocomplete on outside click
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.autocomplete-results') && !e.target.matches('#issue-book-name')) {
+                    document.getElementById('issue-book-results').classList.add('hidden');
                 }
+                if (!e.target.closest('.autocomplete-results') && !e.target.matches('#issue-member-name')) {
+                    document.getElementById('issue-member-results').classList.add('hidden');
+                }
+            });
+        });
 
-                if (deleteBtn) {
-                    const id = deleteBtn.dataset.id;
-                    if (confirm('Are you sure you want to delete this book?')) {
-                        try {
-                            await apiRequest(`/api/books/${id}`, 'DELETE');
-                            showToast('Book deleted successfully!');
-                            await loadBooks(); // Reload list
-                            await loadDashboardStats(); // Reload stats
-                        } catch (error) {
-                            console.error('Failed to delete book:', error);
+
+        // --- Navigation ---
+        function showSection(sectionId, element) {
+            // Hide all sections
+            document.querySelectorAll('.content-section').forEach(section => {
+                section.classList.add('hidden');
+            });
+            // Show the target section
+            document.getElementById(sectionId).classList.remove('hidden');
+            
+            // Update active link styling
+            document.querySelectorAll('.nav-link').forEach(link => {
+                link.classList.remove('bg-indigo-600', 'text-white');
+                link.classList.add('text-gray-300', 'hover:bg-slate-700', 'hover:translate-x-2');
+            });
+            element.classList.add('bg-indigo-600', 'text-white');
+            element.classList.remove('text-gray-300', 'hover:bg-slate-700', 'hover:translate-x-2');
+            
+            // Update search bar placeholder and clear value
+            const searchBar = document.getElementById('main-search-bar');
+            searchBar.value = '';
+            if (sectionId === 'books') {
+                searchBar.placeholder = 'Search books by title, author, ISBN...';
+            } else if (sectionId === 'members') {
+                searchBar.placeholder = 'Search members by name, email...';
+            } else {
+                searchBar.placeholder = 'Search...';
+            }
+
+            // Load data for the shown section
+            switch(sectionId) {
+                case 'dashboard':
+                    loadDashboardStats();
+                    break;
+                case 'books':
+                    loadBooks();
+                    break;
+                case 'members':
+                    loadMembers();
+                    break;
+                case 'circulation':
+                    loadActiveLoans();
+                    // Pre-load books/members for autocomplete
+                    if (allBooks.length === 0) loadBooks();
+                    if (allMembers.length === 0) loadMembers();
+                    break;
+                case 'events':
+                    loadEvents();
+                    loadMembersForSelect('register-member-id');
+                    break;
+            }
+        }
+
+        // --- Search Filter Function ---
+        function filterTables(searchTerm) {
+            const term = searchTerm.toLowerCase();
+            const activeSection = document.querySelector('.content-section:not(.hidden)').id;
+
+            if (activeSection === 'books') {
+                const filteredBooks = allBooks.filter(book => 
+                    book.title.toLowerCase().includes(term) ||
+                    book.author.toLowerCase().includes(term) ||
+                    book.isbn.toLowerCase().includes(term)
+                );
+                renderBooks(filteredBooks); // Render only filtered books
+            } else if (activeSection === 'members') {
+                const filteredMembers = allMembers.filter(member =>
+                    member.name.toLowerCase().includes(term) ||
+                    member.email.toLowerCase().includes(term)
+                );
+                renderMembers(filteredMembers); // Render only filtered members
+            }
+        }
+
+        // --- Dashboard ---
+        async function loadLiveActivity() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/activity`);
+                if (!response.ok) throw new Error('Failed to fetch activity');
+                const activities = await response.json();
+                const activityList = document.getElementById('recent-activity-list');
+                
+                if (activities.length === 0) {
+                    activityList.innerHTML = `<p class="text-slate-500">No recent activity found.</p>`;
+                    return;
+                }
+                
+                // Map color hints to Tailwind classes
+                const colorMap = {
+                    red: 'text-red-600 bg-red-100',
+                    green: 'text-green-600 bg-green-100',
+                    blue: 'text-blue-600 bg-blue-100',
+                    indigo: 'text-indigo-600 bg-indigo-100',
+                    yellow: 'text-yellow-600 bg-yellow-100',
+                    purple: 'text-purple-600 bg-purple-100',
+                    gray: 'text-slate-600 bg-slate-100'
+                };
+
+                activityList.innerHTML = activities.map(act => `
+                    <div class="flex items-start gap-3 p-3 hover:bg-slate-50/80 rounded-lg transition-colors">
+                        <div class="w-10 h-10 ${colorMap[act.color] || colorMap.gray} rounded-full flex items-center justify-center flex-shrink-0 mt-1">
+                            <i class="fas ${act.icon}"></i>
+                        </div>
+                        <div>
+                            <p class="font-medium text-slate-700 text-sm">${act.message}</p>
+                            <p class="text-xs text-slate-500">${timeAgo(act.timestamp)}</p>
+                        </div>
+                    </div>
+                `).join('');
+
+            } catch (error) {
+                console.error('Error loading live activity:', error);
+                document.getElementById('recent-activity-list').innerHTML = `<p class="text-red-500">Error loading activities.</p>`;
+            }
+        }
+        
+        async function loadDashboardChart() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/dashboard_chart_data`);
+                if (!response.ok) throw new Error('Failed to fetch chart data');
+                const chartData = await response.json();
+                
+                const ctx = document.getElementById('dashboard-chart').getContext('2d');
+                
+                if (dashboardChartInstance) {
+                    dashboardChartInstance.destroy();
+                }
+                
+                dashboardChartInstance = new Chart(ctx, {
+                    type: 'bar',
+                    data: chartData,
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                grid: {
+                                    color: '#e2e8f0' // slate-200
+                                },
+                                ticks: {
+                                    color: '#64748b' // slate-500
+                                }
+                            },
+                            x: {
+                                grid: {
+                                    display: false
+                                },
+                                ticks: {
+                                    color: '#64748b' // slate-500
+                                }
+                            }
+                        },
+                        plugins: {
+                            legend: {
+                                position: 'top',
+                                labels: {
+                                    color: '#334155' // slate-700
+                                }
+                            }
                         }
                     }
-                }
-            });
-
-            // --- Member Management ---
-            const memberList = document.getElementById('member-list');
-            const memberModal = document.getElementById('member-modal');
-            const memberModalTitle = document.getElementById('member-modal-title');
-            const memberForm = document.getElementById('member-form');
-            const memberId = document.getElementById('member-id');
-            const memberName = document.getElementById('member-name');
-            const memberEmail = document.getElementById('member-email');
-            const passwordField = document.getElementById('password-field');
-            const memberPassword = document.getElementById('member-password');
-
-            async function loadMembers() {
-                try {
-                    allMembers = await apiRequest('/api/members');
-                    renderMembers();
-                    updateCirculationDropdowns(); // Update other sections
-                    updateEventDropdowns();
-                } catch (error) {
-                    console.error('Error loading members:', error);
-                }
-            }
-
-            function renderMembers() {
-                memberList.innerHTML = '';
-                if (allMembers.length === 0) {
-                    memberList.innerHTML = '<tr><td colspan="4" class="px-6 py-4 text-center text-gray-500">No members found.</td></tr>';
-                    return;
-                }
-                allMembers.forEach(member => {
-                    const joinDate = new Date(member.join_date).toLocaleDateString();
-                    const row = `
-                        <tr class="hover:bg-gray-50">
-                            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${member.name}</td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">${member.email}</td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">${joinDate}</td>
-                            <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
-                                <button data-id="${member.id}" class="edit-member-btn text-blue-600 hover:text-blue-900"><i class="fas fa-edit"></i></button>
-                                <button data-id="${member.id}" class="delete-member-btn text-red-600 hover:text-red-900"><i class="fas fa-trash"></i></button>
-                            </td>
-                        </tr>
-                    `;
-                    memberList.innerHTML += row;
                 });
+
+            } catch (error) {
+                console.error('Error loading dashboard chart:', error);
+                document.getElementById('dashboard-chart').parentElement.innerHTML = `<p class="text-red-500 flex items-center justify-center h-full">Error loading chart data.</p>`;
             }
+        }
 
-            function openMemberModal(member = null) {
-                memberForm.reset();
-                if (member) {
-                    memberModalTitle.textContent = 'Edit Member';
-                    memberId.value = member.id;
-                    memberName.value = member.name;
-                    memberEmail.value = member.email;
-                    passwordField.classList.add('hidden'); // Hide password field when editing
-                    memberPassword.required = false;
-                } else {
-                    memberModalTitle.textContent = 'Add New Member';
-                    memberId.value = '';
-                    passwordField.classList.remove('hidden');
-                    memberPassword.required = true;
-                }
-                memberModal.classList.remove('hidden');
-            }
-
-            function closeMemberModal() {
-                memberModal.classList.add('hidden');
-            }
-
-            document.getElementById('add-member-btn').addEventListener('click', () => openMemberModal());
-            document.getElementById('cancel-member-modal').addEventListener('click', closeMemberModal);
-
-            memberForm.addEventListener('submit', async (e) => {
-                e.preventDefault();
-                const memberData = {
-                    name: memberName.value,
-                    email: memberEmail.value,
-                };
-                const id = memberId.value;
-
-                if (!id) { // Only add password on creation
-                    memberData.password = memberPassword.value;
-                }
-                
-                try {
-                    if (id) {
-                        // Update
-                        await apiRequest(`/api/members/${id}`, 'PUT', memberData);
-                        showToast('Member updated successfully!');
-                    } else {
-                        // Create
-                        await apiRequest('/api/members', 'POST', memberData);
-                        showToast('Member added successfully!');
-                    }
-                    closeMemberModal();
-                    await loadMembers(); // Reload list
-                    await loadDashboardStats(); // Reload stats
-                } catch (error) {
-                    console.error('Failed to save member:', error);
-                }
-            });
-
-            memberList.addEventListener('click', async (e) => {
-                const editBtn = e.target.closest('.edit-member-btn');
-                const deleteBtn = e.target.closest('.delete-member-btn');
-
-                if (editBtn) {
-                    const id = editBtn.dataset.id;
-                    const member = allMembers.find(m => m.id == id);
-                    if (member) openMemberModal(member);
-                }
-
-                if (deleteBtn) {
-                    const id = deleteBtn.dataset.id;
-                    if (confirm('Are you sure you want to delete this member?')) {
-                        try {
-                            await apiRequest(`/api/members/${id}`, 'DELETE');
-                            showToast('Member deleted successfully!');
-                            await loadMembers(); // Reload list
-                            await loadDashboardStats(); // Reload stats
-                        } catch (error) {
-                            console.error('Failed to delete member:', error);
-                        }
-                    }
-                }
-            });
-
-            // --- Circulation Management ---
-            const issueBookForm = document.getElementById('issue-book-form');
-            const returnBookForm = document.getElementById('return-book-form');
-            const issueBookSelect = document.getElementById('issue-book-id');
-            const issueMemberSelect = document.getElementById('issue-member-id');
-            const returnBookSelect = document.getElementById('return-book-id');
-            const loanList = document.getElementById('loan-list');
-
-            async function loadLoans() {
-                try {
-                    allLoans = await apiRequest('/api/loans');
-                    renderLoans();
-                    updateCirculationDropdowns(); // Update loan return list
-                } catch (error) {
-                    console.error('Error loading loans:', error);
-                }
-            }
-            
-            function renderLoans() {
-                loanList.innerHTML = '';
-                if (allLoans.length === 0) {
-                    loanList.innerHTML = '<tr><td colspan="4" class="px-6 py-4 text-center text-gray-500">No active loans.</td></tr>';
-                    return;
-                }
-                allLoans.forEach(loan => {
-                    const issueDate = new Date(loan.issue_date).toLocaleDateString();
-                    const dueDate = new Date(loan.due_date).toLocaleDateString();
-                    const row = `
-                        <tr class="hover:bg-gray-50">
-                            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${loan.book_title}</td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">${loan.member_name}</td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">${issueDate}</td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-red-600">${dueDate}</td>
-                        </tr>
-                    `;
-                    loanList.innerHTML += row;
-                });
-            }
-
-            function updateCirculationDropdowns() {
-                // Populate 'Issue Book' (Available books)
-                issueBookSelect.innerHTML = '<option value="">Select a book...</option>';
-                allBooks.filter(b => b.status === 'Available').forEach(book => {
-                    issueBookSelect.innerHTML += `<option value="${book.id}">${book.title} (by ${book.author})</option>`;
-                });
-                
-                // Populate 'Issue Member'
-                issueMemberSelect.innerHTML = '<option value="">Select a member...</option>';
-                allMembers.forEach(member => {
-                    issueMemberSelect.innerHTML += `<option value="${member.id}">${member.name} (${member.email})</option>`;
-                });
-                
-                // Populate 'Return Book' (Loaned books)
-                returnBookSelect.innerHTML = '<option value="">Select a book to return...</option>';
-                allLoans.forEach(loan => {
-                    returnBookSelect.innerHTML += `<option value="${loan.book_id}">${loan.book_title} (to ${loan.member_name})</option>`;
-                });
-            }
-
-            issueBookForm.addEventListener('submit', async (e) => {
-                e.preventDefault();
-                const book_id = issueBookSelect.value;
-                const member_id = issueMemberSelect.value;
-
-                if (!book_id || !member_id) {
-                    showToast('Please select a book and a member.', true);
-                    return;
-                }
-                
-                try {
-                    await apiRequest('/api/loans/issue', 'POST', { book_id, member_id });
-                    showToast('Book issued successfully!');
-                    issueBookForm.reset();
-                    // Reload all data
-                    await loadBooks();
-                    await loadLoans();
-                    await loadDashboardStats();
-                } catch (error) {
-                    console.error('Failed to issue book:', error);
-                }
-            });
-
-            returnBookForm.addEventListener('submit', async (e) => {
-                e.preventDefault();
-                const book_id = returnBookSelect.value; // Using book_id as the identifier
-                
-                if (!book_id) {
-                    showToast('Please select a book to return.', true);
-                    return;
-                }
-                
-                try {
-                    await apiRequest('/api/loans/return', 'POST', { loan_id: book_id }); // Sending book_id as 'loan_id'
-                    showToast('Book returned successfully!');
-                    returnBookForm.reset();
-                    // Reload all data
-                    await loadBooks();
-                    await loadLoans();
-                    await loadDashboardStats();
-                } catch (error) {
-                    console.error('Failed to return book:', error);
-                }
-            });
-
-
-            // --- Event Management ---
-            const createEventForm = document.getElementById('create-event-form');
-            const eventNameInput = document.getElementById('event-name');
-            const eventDateInput = document.getElementById('event-date');
-            
-            const registerEventForm = document.getElementById('register-event-form');
-            const registerEventSelect = document.getElementById('register-event-id');
-            const registerMemberSelect = document.getElementById('register-member-id');
-            
-            const eventList = document.getElementById('event-list');
-            const qrPassModal = document.getElementById('qr-pass-modal');
-            const qrCanvas = document.getElementById('qr-canvas');
-            const qrModalTitle = document.getElementById('qr-modal-title');
-            const qrModalMember = document.getElementById('qr-modal-member');
-            const qrModalEvent = document.getElementById('qr-modal-event');
-            const qrModalToken = document.getElementById('qr-modal-token');
-
-            const viewRegsModal = document.getElementById('view-regs-modal');
-            const viewRegsModalTitle = document.getElementById('view-regs-modal-title');
-            const registrationList = document.getElementById('registration-list');
-
-            async function loadEvents() {
-                try {
-                    allEvents = await apiRequest('/api/events');
-                    renderEvents();
-                    updateEventDropdowns();
-                } catch (error) {
-                    console.error('Error loading events:', error);
-                }
-            }
-
-            function renderEvents() {
-                eventList.innerHTML = '';
-                if (allEvents.length === 0) {
-                    eventList.innerHTML = '<tr><td colspan="4" class="px-6 py-4 text-center text-gray-500">No events found.</td></tr>';
-                    return;
-                }
-                allEvents.forEach(event => {
-                    const eventDate = new Date(event.date).toLocaleDateString();
-                    const row = `
-                        <tr class="hover:bg-gray-50">
-                            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${event.name}</td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">${eventDate}</td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
-                                <button data-id="${event.id}" data-name="${event.name}" class="view-regs-btn text-blue-600 hover:text-blue-900">View Registrations</button>
-                            </td>
-                            <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
-                                <!-- Future: Edit/Delete Event -->
-                            </td>
-                        </tr>
-                    `;
-                    eventList.innerHTML += row;
-                });
-            }
-
-            function updateEventDropdowns() {
-                // Populate 'Register Event'
-                registerEventSelect.innerHTML = '<option value="">Select an event...</option>';
-                allEvents.forEach(event => {
-                    registerEventSelect.innerHTML += `<option value="${event.id}">${event.name}</option>`;
-                });
-                
-                // Populate 'Register Member' (re-uses member list)
-                registerMemberSelect.innerHTML = '<option value="">Select a member...</option>';
-                allMembers.forEach(member => {
-                    registerMemberSelect.innerHTML += `<option value="${member.id}">${member.name} (${member.email})</option>`;
-                });
-            }
-
-            createEventForm.addEventListener('submit', async (e) => {
-                e.preventDefault();
-                const eventData = {
-                    name: eventNameInput.value,
-                    date: eventDateInput.value, // API will parse this
-                };
-                try {
-                    await apiRequest('/api/events', 'POST', eventData);
-                    showToast('Event created successfully!');
-                    createEventForm.reset();
-                    await loadEvents();
-                } catch (error) {
-                    console.error('Failed to create event:', error);
-                }
-            });
-
-            registerEventForm.addEventListener('submit', async (e) => {
-                e.preventDefault();
-                const event_id = registerEventSelect.value;
-                const member_id = registerMemberSelect.value;
-
-                if (!event_id || !member_id) {
-                    showToast('Please select an event and a member.', true);
-                    return;
-                }
-                
-                try {
-                    const result = await apiRequest(`/api/events/${event_id}/register`, 'POST', { member_id });
-                    showToast('Member registered successfully!');
-                    registerEventForm.reset();
-                    
-                    // Show QR Code Modal
-                    showQrCode(result.pass_token, result.member_name, result.event_name);
-
-                } catch (error) {
-                    console.error('Failed to register member:', error);
-                }
-            });
-
-            function showQrCode(token, memberName, eventName) {
-                qrModalTitle.textContent = "Event Pass";
-                qrModalMember.textContent = `Member: ${memberName}`;
-                qrModalEvent.textContent = `Event: ${eventName}`;
-                qrModalToken.textContent = token;
-                
-                QRCode.toCanvas(qrCanvas, token, { errorCorrectionLevel: 'H' }, (error) => {
-                    if (error) console.error(error);
-                    qrPassModal.classList.remove('hidden');
-                });
-            }
-
-            document.getElementById('close-qr-modal').addEventListener('click', () => {
-                qrPassModal.classList.add('hidden');
-            });
-
-            // View Registrations
-            eventList.addEventListener('click', async (e) => {
-                const viewBtn = e.target.closest('.view-regs-btn');
-                if (viewBtn) {
-                    const eventId = viewBtn.dataset.id;
-                    const eventName = viewBtn.dataset.name;
-                    await openRegistrationsModal(eventId, eventName);
-                }
-            });
-
-            async function openRegistrationsModal(eventId, eventName) {
-                viewRegsModalTitle.textContent = `Registrations for: ${eventName}`;
-                registrationList.innerHTML = '<tr><td colspan="4" class="px-6 py-4 text-center text-gray-500">Loading...</td></tr>';
-                viewRegsModal.classList.remove('hidden');
-
-                try {
-                    const regs = await apiRequest(`/api/events/${eventId}/registrations`);
-                    registrationList.innerHTML = '';
-                    if (regs.length === 0) {
-                        registrationList.innerHTML = '<tr><td colspan="4" class="px-6 py-4 text-center text-gray-500">No registrations found.</td></tr>';
-                        return;
-                    }
-                    regs.forEach(reg => {
-                        const row = `
-                            <tr class="hover:bg-gray-50">
-                                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${reg.member_name}</td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">${reg.member_email}</td>
-                                <td class="px-6 py-4 whitespace-nowrap">
-                                    <span class="px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full 
-                                    ${reg.status === 'Valid' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">
-                                        ${reg.status}
-                                    </span>
-                                </td>
-                                <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                                    <button data-token="${reg.pass_token}" data-member="${reg.member_name}" data-event="${reg.event_name}" class="view-pass-btn text-blue-600 hover:text-blue-900"><i class="fas fa-qrcode"></i> View Pass</button>
-                                </td>
-                            </tr>
-                        `;
-                        registrationList.innerHTML += row;
-                    });
-                } catch (error) {
-                    registrationList.innerHTML = '<tr><td colspan="4" class="px-6 py-4 text-center text-red-500">Failed to load registrations.</td></tr>';
-                }
-            }
-
-            document.getElementById('close-regs-modal').addEventListener('click', () => {
-                viewRegsModal.classList.add('hidden');
-            });
-
-            // Re-show QR code from registration list
-            registrationList.addEventListener('click', (e) => {
-                const passBtn = e.target.closest('.view-pass-btn');
-                if (passBtn) {
-                    const { token, member, event } = passBtn.dataset;
-                    showQrCode(token, member, event);
-                }
-            });
-
-            // --- Initial Data Load ---
-            async function loadAllData() {
-                // Load concurrently
-                await Promise.all([
-                    loadDashboardStats(),
-                    loadBooks(),
-                    loadMembers(),
-                    loadLoans(),
-                    loadEvents()
+        async function loadDashboardStats() {
+            try {
+                // Fetch stats
+                const [booksRes, membersRes, loansRes, eventsRes] = await Promise.all([
+                    fetch(`${API_BASE_URL}/api/books`),
+                    fetch(`${API_BASE_URL}/api/members`),
+                    fetch(`${API_BASE_URL}/api/loans`),
+                    fetch(`${API_BASE_URL}/api/events`)
                 ]);
                 
-                // Ensure dependent dropdowns are updated after all data is fetched
-                updateCirculationDropdowns();
-                updateEventDropdowns();
+                if (!booksRes.ok || !membersRes.ok || !loansRes.ok || !eventsRes.ok) {
+                    throw new Error('Failed to fetch dashboard data');
+                }
+
+                const books = await booksRes.json();
+                const members = await membersRes.json();
+                const loans = await loansRes.json();
+                const events = await eventsRes.json();
+
+                document.getElementById('stat-total-books').textContent = books.length;
+                document.getElementById('stat-total-members').textContent = members.length;
+                document.getElementById('stat-books-loaned').textContent = loans.length;
+                document.getElementById('stat-total-events').textContent = events.length;
+                
+                // Load live data
+                loadLiveActivity();
+                loadDashboardChart();
+                
+            } catch (error) {
+                console.error('Error loading dashboard stats:', error);
+                showToast('Could not load dashboard stats.', 'error');
+            }
+        }
+        
+        // --- NEW: Table Sorting ---
+        function sortTable(type, key) {
+            let data, renderFn, sortState;
+            
+            if (type === 'books') {
+                data = allBooks;
+                renderFn = renderBooks;
+                sortState = currentSort.books;
+            } else {
+                data = allMembers;
+                renderFn = renderMembers;
+                sortState = currentSort.members;
             }
 
-            loadAllData();
+            // Toggle direction if same key
+            if (sortState.key === key) {
+                sortState.asc = !sortState.asc;
+            } else {
+                sortState.key = key;
+                sortState.asc = true;
+            }
+            
+            const asc = sortState.asc;
+            
+            data.sort((a, b) => {
+                let valA = a[key];
+                let valB = b[key];
+                
+                if (typeof valA === 'string') {
+                    valA = valA.toLowerCase();
+                    valB = valB.toLowerCase();
+                }
+
+                if (valA < valB) return asc ? -1 : 1;
+                if (valA > valB) return asc ? 1 : -1;
+                return 0;
+            });
+            
+            // Update sort icons in table header
+            document.querySelectorAll(`#${type} .sortable-header`).forEach(th => {
+                th.classList.remove('asc', 'desc');
+                const icon = th.querySelector('.sort-icon');
+                icon.className = 'fas fa-sort sort-icon';
+                
+                if (th.getAttribute('onclick').includes(`'${key}'`)) {
+                    th.classList.add(asc ? 'asc' : 'desc');
+                    icon.className = asc ? 'fas fa-sort-up sort-icon' : 'fas fa-sort-down sort-icon';
+                }
+            });
+
+            renderFn(data);
+            filterTables(document.getElementById('main-search-bar').value); // Re-apply filter
+        }
+
+        // --- Render Books Function ---
+        function renderBooks(booksToRender) {
+            const bookList = document.getElementById('book-list');
+            
+            if (!booksToRender || booksToRender.length === 0) {
+                const searchTerm = document.getElementById('main-search-bar').value;
+                if (searchTerm) {
+                    bookList.innerHTML = `<tr><td colspan="5" class="px-6 py-4 text-center text-slate-500">No books match your search for "${searchTerm}".</td></tr>`;
+                } else {
+                    bookList.innerHTML = `<tr><td colspan="5" class="px-6 py-4 text-center text-slate-500">No books found.</td></tr>`;
+                }
+                return;
+            }
+
+            bookList.innerHTML = booksToRender.map(book => `
+                <tr class="odd:bg-white/80 even:bg-slate-50/50 hover:bg-indigo-100/80 transition-colors duration-200">
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-slate-900">${book.isbn}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-700">${book.title}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-700">${book.author}</td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <span class="px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full ${
+                            book.status === 'Available' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'
+                        }">
+                            ${book.status}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
+                        <button onclick="editBook(${book.id})" class="text-indigo-600 hover:text-indigo-900 transition duration-200" title="Edit">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <button onclick="deleteBook(${book.id})" class="text-red-600 hover:text-red-900 transition duration-200" title="Delete">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // --- Book Management ---
+        async function loadBooks() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/books`);
+                if (!response.ok) throw new Error('Network response was not ok');
+                allBooks = await response.json();
+                sortTable('books', currentSort.books.key); // Render with current sort
+            } catch (error) {
+                console.error('Error loading books:', error);
+                showToast('Failed to load books.', 'error');
+                document.getElementById('book-list').innerHTML = `<tr><td colspan="5" class="px-6 py-4 text-center text-red-500">Error loading books.</td></tr>`;
+            }
+        }
+
+        document.getElementById('add-book-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const isbn = document.getElementById('add-book-isbn').value;
+            const title = document.getElementById('add-book-title').value;
+            const author = document.getElementById('add-book-author').value;
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/books`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ isbn, title, author })
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.message);
+                
+                showToast('Book added successfully!');
+                loadBooks(); 
+                loadDashboardStats(); // Update dashboard & activity
+                toggleModal('add-book-modal', false);
+                e.target.reset();
+            } catch (error) {
+                console.error('Error adding book:', error);
+                showToast(`Error: ${error.message}`, 'error');
+            }
+        });
+
+        async function editBook(id) {
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/books/${id}`);
+                if (!response.ok) throw new Error('Book not found');
+                const book = await response.json();
+                
+                document.getElementById('edit-book-id').value = book.id;
+                document.getElementById('edit-book-isbn').value = book.isbn;
+                document.getElementById('edit-book-title').value = book.title;
+                document.getElementById('edit-book-author').value = book.author;
+                document.getElementById('edit-book-status').value = book.status;
+                
+                toggleModal('edit-book-modal', true);
+            } catch (error) {
+                console.error('Error fetching book details:', error);
+                showToast(error.message, 'error');
+            }
+        }
+
+        document.getElementById('edit-book-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('edit-book-id').value;
+            const data = {
+                isbn: document.getElementById('edit-book-isbn').value,
+                title: document.getElementById('edit-book-title').value,
+                author: document.getElementById('edit-book-author').value,
+                status: document.getElementById('edit-book-status').value
+            };
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/books/${id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.message);
+
+                showToast('Book updated successfully!');
+                loadBooks();
+                loadLiveActivity(); // Update activity feed
+                toggleModal('edit-book-modal', false);
+            } catch (error) {
+                console.error('Error updating book:', error);
+                showToast(`Error: ${error.message}`, 'error');
+            }
+        });
+
+        async function deleteBook(id) {
+            if (!confirm('Are you sure you want to delete this book? This action cannot be undone.')) {
+                return;
+            }
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/books/${id}`, {
+                    method: 'DELETE'
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.message);
+
+                showToast('Book deleted successfully!');
+                loadBooks();
+                loadDashboardStats(); // Update dashboard & activity
+            } catch (error) {
+                console.error('Error deleting book:', error);
+                showToast(`Error: ${error.message}`, 'error');
+            }
+        }
+        
+        // --- Render Members Function ---
+        function renderMembers(membersToRender) {
+            const memberList = document.getElementById('member-list');
+            
+            if (!membersToRender || membersToRender.length === 0) {
+                const searchTerm = document.getElementById('main-search-bar').value;
+                if (searchTerm) {
+                    memberList.innerHTML = `<tr><td colspan="5" class="px-6 py-4 text-center text-slate-500">No members match your search for "${searchTerm}".</td></tr>`;
+                } else {
+                    memberList.innerHTML = `<tr><td colspan="5" class="px-6 py-4 text-center text-slate-500">No members found.</td></tr>`;
+                }
+                return;
+            }
+
+            memberList.innerHTML = membersToRender.map(member => `
+                <tr class="odd:bg-white/80 even:bg-slate-50/50 hover:bg-indigo-100/80 transition-colors duration-200">
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-slate-900">${member.id}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-700">${member.name}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-700">${member.email}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-700">${new Date(member.join_date).toLocaleDateString()}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
+                        <button onclick="editMember(${member.id})" class="text-indigo-600 hover:text-indigo-900 transition duration-200" title="Edit">
+                            <i class="fas fa-user-edit"></i>
+                        </button>
+                        <button onclick="deleteMember(${member.id})" class="text-red-600 hover:text-red-900 transition duration-200" title="Delete">
+                            <i class="fas fa-user-times"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // --- Member Management ---
+        async function loadMembers() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/members`);
+                if (!response.ok) throw new Error('Network response was not ok');
+                allMembers = await response.json();
+                sortTable('members', currentSort.members.key); // Render with current sort
+            } catch (error) {
+                console.error('Error loading members:', error);
+                showToast('Failed to load members.', 'error');
+                document.getElementById('member-list').innerHTML = `<tr><td colspan="5" class="px-6 py-4 text-center text-red-500">Error loading members.</td></tr>`;
+            }
+        }
+
+        document.getElementById('add-member-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const data = {
+                name: document.getElementById('add-member-name').value,
+                email: document.getElementById('add-member-email').value,
+                password: document.getElementById('add-member-password').value
+            };
+            
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/members`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.message);
+
+                showToast('Member added successfully!');
+                loadMembers();
+                loadDashboardStats(); // Update dashboard & activity
+                toggleModal('add-member-modal', false);
+                e.target.reset();
+            } catch (error) {
+                console.error('Error adding member:', error);
+                showToast(`Error: ${error.message}`, 'error');
+            }
+        });
+
+        async function editMember(id) {
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/members/${id}`);
+                if (!response.ok) throw new Error('Member not found');
+                const member = await response.json();
+
+                document.getElementById('edit-member-id').value = member.id;
+                document.getElementById('edit-member-name').value = member.name;
+                document.getElementById('edit-member-email').value = member.email;
+                document.getElementById('edit-member-password').value = ''; // Clear password field
+                
+                toggleModal('edit-member-modal', true);
+            } catch (error) {
+                console.error('Error fetching member details:', error);
+                showToast(error.message, 'error');
+            }
+        }
+
+        document.getElementById('edit-member-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('edit-member-id').value;
+            const data = {
+                name: document.getElementById('edit-member-name').value,
+                email: document.getElementById('edit-member-email').value,
+                password: document.getElementById('edit-member-password').value
+            };
+            // Only send password if it's not empty
+            if (!data.password) {
+                delete data.password;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/members/${id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.message);
+                
+                showToast('Member updated successfully!');
+                loadMembers();
+                loadLiveActivity(); // Update activity feed
+                toggleModal('edit-member-modal', false);
+            } catch (error) {
+                console.error('Error updating member:', error);
+                showToast(`Error: ${error.message}`, 'error');
+            }
+        });
+
+        async function deleteMember(id) {
+            if (!confirm('Are you sure you want to delete this member? This action cannot be undone.')) {
+                return;
+            }
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/members/${id}`, {
+                    method: 'DELETE'
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.message);
+
+                showToast('Member deleted successfully!');
+                loadMembers();
+                loadDashboardStats(); // Update dashboard & activity
+            } catch (error) {
+                console.error('Error deleting member:', error);
+                showToast(`Error: ${error.message}`, 'error');
+            }
+        }
+        
+        // --- NEW: Autocomplete Helper ---
+        function setupAutocomplete(inputId, resultsId, hiddenId, dataType) {
+            const input = document.getElementById(inputId);
+            const results = document.getElementById(resultsId);
+            const hidden = document.getElementById(hiddenId);
+            
+            input.addEventListener('input', () => {
+                const term = input.value.toLowerCase();
+                if (term.length < 1) {
+                    results.classList.add('hidden');
+                    return;
+                }
+                
+                let data, filtered;
+                if (dataType === 'books') {
+                    data = allBooks.filter(b => b.status === 'Available'); // Only show available books
+                    filtered = data.filter(item => item.title.toLowerCase().includes(term));
+                } else { // members
+                    data = allMembers;
+                    filtered = data.filter(item => item.name.toLowerCase().includes(term));
+                }
+
+                results.innerHTML = '';
+                if (filtered.length > 0) {
+                    filtered.slice(0, 5).forEach(item => { // Show max 5 results
+                        const div = document.createElement('div');
+                        div.className = 'autocomplete-item';
+                        div.textContent = (dataType === 'books') ? `${item.title} (ID: ${item.id})` : `${item.name} (ID: ${item.id})`;
+                        div.onclick = () => {
+                            input.value = (dataType === 'books') ? item.title : item.name;
+                            hidden.value = item.id;
+                            results.classList.add('hidden');
+                        };
+                        results.appendChild(div);
+                    });
+                    results.classList.remove('hidden');
+                } else {
+                    results.classList.add('hidden');
+                }
+            });
+        }
+        
+        // --- Circulation ---
+        async function loadActiveLoans() {
+             try {
+                const response = await fetch(`${API_BASE_URL}/api/loans`);
+                if (!response.ok) throw new Error('Network response was not ok');
+                const loans = await response.json();
+                const loanList = document.getElementById('loan-list');
+
+                if (loans.length === 0) {
+                    loanList.innerHTML = `<tr><td colspan="5" class="px-6 py-4 text-center text-slate-500">No active loans.</td></tr>`;
+                    return;
+                }
+
+                loanList.innerHTML = loans.map(loan => `
+                    <tr class="odd:bg-white/80 even:bg-slate-50/50 hover:bg-indigo-100/80 transition-colors duration-200">
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-slate-900">${loan.id}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-700">${loan.book_title}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-700">${loan.member_name}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-700">${new Date(loan.issue_date).toLocaleDateString()}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm ${new Date(loan.due_date) < new Date() ? 'text-red-600 font-medium' : 'text-slate-700'}">
+                            ${new Date(loan.due_date).toLocaleDateString()}
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (error) {
+                console.error('Error loading loans:', error);
+                showToast('Failed to load active loans.', 'error');
+                document.getElementById('loan-list').innerHTML = `<tr><td colspan="5" class="px-6 py-4 text-center text-red-500">Error loading loans.</td></tr>`;
+            }
+        }
+
+        document.getElementById('issue-book-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const data = {
+                book_id: document.getElementById('issue-book-id').value,
+                member_id: document.getElementById('issue-member-id').value
+            };
+            
+            // Check if IDs were set by autocomplete
+            if (!data.book_id || !data.member_id) {
+                showToast('Please select a valid book and member from the list.', 'error');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/issue`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.message);
+
+                showToast('Book issued successfully!');
+                loadActiveLoans();
+                loadDashboardStats(); // Update dashboard & activity
+                loadBooks(); // Reload books to update status
+                
+                // Clear form
+                e.target.reset();
+                document.getElementById('issue-book-id').value = '';
+                document.getElementById('issue-member-id').value = '';
+            } catch (error) {
+                console.error('Error issuing book:', error);
+                showToast(`Error: ${error.message}`, 'error');
+            }
+        });
+
+        document.getElementById('return-book-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const data = {
+                loan_id: document.getElementById('return-loan-id').value
+            };
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/return`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.message);
+
+                showToast('Book returned successfully!');
+                loadActiveLoans();
+                loadDashboardStats(); // Update dashboard & activity
+                loadBooks(); // Reload books to update status
+                e.target.reset();
+            } catch (error) {
+                console.error('Error returning book:', error);
+                showToast(`Error: ${error.message}`, 'error');
+            }
+        });
+        
+        // --- Event Management ---
+        
+        // Helper to load members into a <select>
+        async function loadMembersForSelect(selectId) {
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/members`);
+                if (!response.ok) throw new Error('Failed to load members');
+                const members = await response.json();
+                const selectEl = document.getElementById(selectId);
+                
+                if (members.length > 0) {
+                    selectEl.innerHTML = '<option value="">Select a member</option>' + members.map(m => `<option value="${m.id}">${m.name} (ID: ${m.id})</option>`).join('');
+                } else {
+                    selectEl.innerHTML = '<option value="">No members found</option>';
+                }
+            } catch (error) {
+                console.error('Error loading members for select:', error);
+                document.getElementById(selectId).innerHTML = '<option value="">Error loading members</option>';
+            }
+        }
+
+        // Helper to load events into <select> elements
+        async function loadEvents() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/events`);
+                if (!response.ok) throw new Error('Failed to load events');
+                const events = await response.json();
+                
+                const selectEls = [
+                    document.getElementById('register-event-id'),
+                    document.getElementById('view-registrations-event-id')
+                ];
+                
+                let optionsHtml;
+                if (events.length > 0) {
+                    optionsHtml = '<option value="">Select an event</option>' + events.map(e => `<option value="${e.id}">${e.name} (${new Date(e.date).toLocaleDateString()})</option>`).join('');
+                } else {
+                    optionsHtml = '<option value="">No events found</option>';
+                }
+                
+                selectEls.forEach(el => {
+                    if (el) el.innerHTML = optionsHtml;
+                });
+                
+            } catch (error) {
+                console.error('Error loading events for select:', error);
+                const errorHtml = '<option value="">Error loading events</option>';
+                [
+                    document.getElementById('register-event-id'),
+                    document.getElementById('view-registrations-event-id')
+                ].forEach(el => {
+                    if (el) el.innerHTML = errorHtml;
+                });
+            }
+        }
+        
+        // Create Event
+        document.getElementById('create-event-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const data = {
+                name: document.getElementById('event-name').value,
+                date: document.getElementById('event-date').value
+            };
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/events`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.message);
+
+                showToast('Event created successfully!');
+                loadEvents(); // Reload event lists
+                loadDashboardStats(); // Update dashboard & activity
+                e.target.reset();
+            } catch (error) {
+                console.error('Error creating event:', error);
+                showToast(`Error: ${error.message}`, 'error');
+            }
+        });
+
+        // Register for Event
+        document.getElementById('register-event-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const data = {
+                event_id: document.getElementById('register-event-id').value,
+                member_id: document.getElementById('register-member-id').value
+            };
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/register_event`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.message);
+
+                showToast('Member registered! Pass generated.');
+                loadLiveActivity(); // Update activity
+                
+                // Auto-select the event to show the new registration
+                const viewSelect = document.getElementById('view-registrations-event-id');
+                viewSelect.value = data.event_id;
+                viewSelect.dispatchEvent(new Event('change')); // Trigger change event
+                
+                e.target.reset();
+            } catch (error) {
+                console.error('Error registering for event:', error);
+                showToast(`Error: ${error.message}`, 'error');
+            }
+        });
+
+        // View Registrations
+        document.getElementById('view-registrations-event-id').addEventListener('change', async (e) => {
+            const eventId = e.target.value;
+            const regList = document.getElementById('registration-list');
+            
+            if (!eventId) {
+                regList.innerHTML = `<tr><td colspan="4" class="px-6 py-4 text-center text-slate-500">Select an event to see registrations.</td></tr>`;
+                return;
+            }
+
+            regList.innerHTML = `<tr><td colspan="4" class="px-6 py-4 text-center text-slate-500">Loading registrations...</td></tr>`;
+            
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/events/${eventId}/registrations`);
+                if (!response.ok) throw new Error('Failed to load registrations');
+                const registrations = await response.json();
+
+                if (registrations.length === 0) {
+                    regList.innerHTML = `<tr><td colspan="4" class="px-6 py-4 text-center text-slate-500">No registrations found for this event.</td></tr>`;
+                    return;
+                }
+
+                regList.innerHTML = registrations.map(reg => `
+                    <tr class="odd:bg-white/80 even:bg-slate-50/50 hover:bg-indigo-100/80 transition-colors duration-200">
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-slate-900">${reg.member_name}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-700 font-mono text-xs">${reg.token}</td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <span class="px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full ${
+                                reg.status === 'Verified' ? 'bg-green-100 text-green-800' : 'bg-blue-100 text-blue-800'
+                            }">
+                                ${reg.status}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                            <button onclick="viewPass('${reg.member_name}', '${reg.event_name}', '${reg.token}')" class="flex items-center gap-1 bg-slate-200 text-slate-700 px-3 py-1 rounded-md text-xs font-medium hover:bg-slate-300 transition duration-200" title="View Pass">
+                                <i class="fas fa-qrcode"></i>
+                                View
+                            </button>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (error) {
+                console.error('Error loading registrations:', error);
+                showToast(error.message, 'error');
+                regList.innerHTML = `<tr><td colspan="4" class="px-6 py-4 text-center text-red-500">Error loading registrations.</td></tr>`;
+            }
+        });
+        
+        // View Pass Modal
+        function viewPass(memberName, eventName, token) {
+            document.getElementById('pass-modal-title').textContent = eventName;
+            document.getElementById('pass-modal-member').textContent = `Pass for: ${memberName}`;
+            document.getElementById('pass-modal-token').textContent = `Token: ${token}`;
+
+            const qrContainer = document.getElementById('pass-modal-qr');
+            qrContainer.innerHTML = ''; // Clear old QR code
+            
+            try {
+                const qr = qrcode(0, 'M'); // type 0 (auto), error correction M
+                qr.addData(token);
+                qr.make();
+                qrContainer.innerHTML = qr.createImgTag(6, 12); // (module size, margin)
+                qrContainer.firstChild.classList.add('rounded-lg', 'shadow-md', 'border-4', 'border-white');
+            } catch (e) {
+                console.error("Error generating QR code:", e);
+                qrContainer.innerHTML = "<p class='text-red-500'>Error generating QR code.</p>";
+            }
+            
+            toggleModal('view-pass-modal', true);
+        }
+        
+        // --- Helper: Time Ago ---
+        function timeAgo(isoDate) {
+            const date = new Date(isoDate);
+            const seconds = Math.floor((new Date() - date) / 1000);
+            let interval = seconds / 31536000;
+            if (interval > 1) return Math.floor(interval) + " years ago";
+            interval = seconds / 2592000;
+            if (interval > 1) return Math.floor(interval) + " months ago";
+            interval = seconds / 86400;
+            if (interval > 1) return Math.floor(interval) + " days ago";
+            interval = seconds / 3600;
+            if (interval > 1) return Math.floor(interval) + " hours ago";
+            interval = seconds / 60;
+            if (interval > 1) return Math.floor(interval) + " minutes ago";
+            return "Just now";
+        }
+
+
+        // --- Initial Load ---
+        document.addEventListener('DOMContentLoaded', () => {
+            showSection('dashboard', document.querySelector('.nav-link'));
         });
     </script>
-
 </body>
 </html>
-
